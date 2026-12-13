@@ -25,6 +25,7 @@ public sealed class SystemMonitor : IDisposable
     private readonly BatteryMonitor _battery;
     private readonly ProcessWatchdog _watchdog = new();
     private readonly NetworkMeter _network = new();
+    private readonly SustainTracker _sustain = new();
 
     // Cached once — CPU name and nominal clock don't change at runtime.
     private string? _cpuName;
@@ -137,7 +138,7 @@ public sealed class SystemMonitor : IDisposable
         Guarded("MONITOR_GPU", () => snap.Gpus = _gpus.Read());
         Guarded("MONITOR_PROCS", () => snap.Processes = _watchdog.Read());
 
-        HealthEvaluator.Evaluate(snap, SettingsManager.Current);
+        HealthEvaluator.Evaluate(snap, SettingsManager.Current, _sustain);
         return snap;
     }
 

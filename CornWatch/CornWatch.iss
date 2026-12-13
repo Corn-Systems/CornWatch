@@ -58,6 +58,9 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 ; Prompt to close a running instance before copying files
 CloseApplications=yes
 RestartApplications=no
+; The app's single-instance mutex (SingleInstance.cs), so setup and uninstall both notice a
+; running CornWatch, including one hidden in the tray.
+AppMutex=Local\CornSystems.CornWatch.SingleInstance
 
 #ifexist "..\LICENSE"
 LicenseFile=..\LICENSE
@@ -115,14 +118,24 @@ Filename: "{app}\{#MyAppExeName}"; \
   Description: "Launch {#MyAppName}"; \
   Flags: nowait postinstall skipifsilent
 
-#ifexist "MicrosoftEdgeWebView2Setup.exe"
 [Code]
+#ifexist "MicrosoftEdgeWebView2Setup.exe"
 // Extract the bootstrapper to {tmp} so it can run elevated from there.
 procedure ExtractBootstrapper();
 begin
   ExtractTemporaryFile('MicrosoftEdgeWebView2Setup.exe');
 end;
 #endif
+
+// "Launch at startup" is a per-user HKCU Run value written by the app (StartupManager.cs), so
+// [Registry] can't own it. Remove it on uninstall, or Windows keeps trying to start the deleted
+// exe at every sign-in. HKCU here is the account that approved the UAC prompt; when that is a
+// different admin account, the signed-in user's entry can't be reached from here and stays.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#MyAppName}');
+end;
 
 [InstallDelete]
 ; Upgrading from 0.3.0 and earlier: these used to sit next to the exe and are now embedded in it.

@@ -52,18 +52,55 @@ internal static class UpdateChecker
         }
     }
 
-    internal static bool IsNewer(string remoteTag, string local) =>
-        Version.TryParse(Normalize(remoteTag), out var remote)
-        && Version.TryParse(Normalize(local), out var current)
-        && remote > current;
-
-    private static string Normalize(string v)
+    // Numeric comparison of the x.y.z core; on a tie, a release beats its own pre-releases
+    // (1.0.0 is newer than 1.0.0-rc.1) and pre-releases compare as SemVer does (rc.2 > rc.1).
+    // "+build" metadata is ignored.
+    internal static bool IsNewer(string remoteTag, string local)
     {
-        if (string.IsNullOrWhiteSpace(v)) return "0.0.0";
+        var (remoteCore, remotePre) = Split(remoteTag);
+        var (localCore, localPre) = Split(local);
+        if (!Version.TryParse(remoteCore, out var remote) || !Version.TryParse(localCore, out var current)) return false;
+        if (remote != current) return remote > current;
+        if (remotePre is null) return localPre is not null;
+        return localPre is not null && ComparePreRelease(remotePre, localPre) > 0;
+    }
+
+    private static (string core, string? preRelease) Split(string v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return ("0.0.0", null);
         v = v.Trim();
         if (v.StartsWith('v') || v.StartsWith('V')) v = v[1..];
-        var cut = v.IndexOfAny(['-', '+', ' ']);
-        if (cut > 0) v = v[..cut];
-        return v.Contains('.') ? v : v + ".0";
+        var plus = v.IndexOf('+');
+        if (plus >= 0) v = v[..plus];
+        var space = v.IndexOf(' ');
+        if (space >= 0) v = v[..space];
+        string? pre = null;
+        var dash = v.IndexOf('-');
+        if (dash > 0)
+        {
+            pre = v[(dash + 1)..];
+            v = v[..dash];
+            if (pre.Length == 0) pre = null;
+        }
+        return (v.Contains('.') ? v : v + ".0", pre);
+    }
+
+    // SemVer 2.0 rule 11: dot-separated identifiers, numeric ones compared as numbers and
+    // ranked below text ones; a longer list wins when all shared identifiers are equal.
+    private static int ComparePreRelease(string a, string b)
+    {
+        var x = a.Split('.');
+        var y = b.Split('.');
+        for (var i = 0; i < Math.Min(x.Length, y.Length); i++)
+        {
+            var xNum = long.TryParse(x[i], out var xn);
+            var yNum = long.TryParse(y[i], out var yn);
+            var cmp = xNum && yNum ? xn.CompareTo(yn)
+                    : xNum ? -1
+                    : yNum ? 1
+                    : string.CompareOrdinal(x[i], y[i]);
+            if (cmp != 0) return cmp;
+        }
+        return x.Length.CompareTo(y.Length);
     }
 }

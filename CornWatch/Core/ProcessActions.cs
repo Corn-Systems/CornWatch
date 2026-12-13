@@ -14,14 +14,47 @@ internal static class ProcessActions
         "fontdrvhost", "dwm", "Ntoskrnl", "audiodg", "sihost", "spoolsv",
     };
 
-    public static bool IsProtected(string name) =>
-        _protected.Contains(name) || name.Equals(AppInfo.Name, StringComparison.OrdinalIgnoreCase);
+    // This process's own name: "CornWatch", or "CornWatch-Portable" for the portable build.
+    private static readonly string _selfName = ReadSelfName();
 
-    public static string Kill(int pid)
+    private static string ReadSelfName()
     {
         try
         {
+            using var self = Process.GetCurrentProcess();
+            return self.ProcessName;
+        }
+        catch (Exception ex)
+        {
+            SessionLog.Write("PROCESS_SELF", ex);
+            return AppInfo.Name;
+        }
+    }
+
+    public static bool IsProtected(string name) =>
+        _protected.Contains(name)
+        || name.Equals(AppInfo.Name, StringComparison.OrdinalIgnoreCase)
+        || name.Equals(_selfName, StringComparison.OrdinalIgnoreCase);
+
+    // The dashboard sends these back to us; anything else is refused before it reaches Process.*.
+    internal static bool IsValidPid(int pid) => pid > 4;
+
+    internal static bool IsValidName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 260
+        && name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) < 0
+        && !name.Any(char.IsControl);
+
+    // expectedName is the name the dashboard showed. Windows reuses PIDs, so a menu left open
+    // for a while could otherwise end whatever process has been given that PID since.
+    public static string Kill(int pid, string expectedName)
+    {
+        if (!IsValidPid(pid) || !IsValidName(expectedName)) return "That process can't be ended from here.";
+        if (pid == Environment.ProcessId) return $"{AppInfo.Name} can't end itself. Use Exit in the tray menu.";
+        try
+        {
             using var p = Process.GetProcessById(pid);
+            if (!p.ProcessName.Equals(expectedName, StringComparison.OrdinalIgnoreCase))
+                return $"{expectedName} has already exited (PID {pid} now belongs to {p.ProcessName}).";
             if (IsProtected(p.ProcessName)) return $"{p.ProcessName} is a Windows system process and can't be ended from CornWatch.";
             p.Kill(entireProcessTree: false);
             SessionLog.Write($"[PROCESS] ended {p.ProcessName} (PID {pid})");
@@ -34,6 +67,7 @@ internal static class ProcessActions
     // Ends every process with this name (a grouped row such as "chrome (20)").
     public static string KillAll(string name)
     {
+        if (!IsValidName(name)) return "That process can't be ended from here.";
         if (IsProtected(name)) return $"{name} is a Windows system process and can't be ended from CornWatch.";
         int ended = 0, failed = 0;
         string? firstError = null;
@@ -41,6 +75,7 @@ internal static class ProcessActions
             using (p)
                 try
                 {
+                    if (p.Id == Environment.ProcessId) continue;
                     p.Kill(entireProcessTree: false);
                     ended++;
                 }
@@ -58,6 +93,7 @@ internal static class ProcessActions
 
     public static string OpenLocation(int pid)
     {
+        if (!IsValidPid(pid)) return "Windows won't reveal where this process lives.";
         var path = NativeMethods.ProcessImagePath(pid);
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
             return "Windows won't reveal where this process lives (it may belong to the system or another user).";
@@ -65,8 +101,11 @@ internal static class ProcessActions
         return string.Empty;
     }
 
-    public static void SearchOnline(string name) =>
+    public static void SearchOnline(string name)
+    {
+        if (!IsValidName(name)) return;
         UI.Dashboard.MainForm.Launch("https://duckduckgo.com/?q=" + Uri.EscapeDataString($"\"{name}.exe\" process"));
+    }
 
     private static string Describe(Exception ex, string action) => ex switch
     {

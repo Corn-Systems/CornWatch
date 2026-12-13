@@ -16,4 +16,15 @@ public class UpdateCheckerTests
     [InlineData("", "0.2.0", false)]
     public void IsNewerComparesVersions(string remoteTag, string local, bool expected) =>
         Assert.Equal(expected, UpdateChecker.IsNewer(remoteTag, local));
+
+    [Theory]
+    [InlineData("v1.0.0", "1.0.0-rc.1", true)]   // testers on the RC hear about the release
+    [InlineData("v1.0.0-rc.2", "1.0.0-rc.1", true)]
+    [InlineData("v1.0.0-rc.10", "1.0.0-rc.9", true)] // numeric, not text, comparison
+    [InlineData("v1.0.0-rc.1", "1.0.0-rc.1", false)]
+    [InlineData("v1.0.0-rc.1", "1.0.0", false)]
+    [InlineData("v1.0.0-beta", "1.0.0-alpha", true)]
+    [InlineData("v1.0.1-rc.1", "1.0.0", true)]
+    public void PreReleasesCompareLikeSemVer(string remoteTag, string local, bool expected) =>
+        Assert.Equal(expected, UpdateChecker.IsNewer(remoteTag, local));
 }

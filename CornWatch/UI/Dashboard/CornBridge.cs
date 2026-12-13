@@ -32,7 +32,8 @@ public class CornBridge(MainForm form)
 
     // ── Top Processes row actions. Each returns "" on success, otherwise a message to show. ──
 
-    public string KillProcess(int pid) => ProcessActions.Kill(pid);
+    // name = the process name the row showed; the kill is refused if that PID now belongs to something else.
+    public string KillProcess(int pid, string name) => ProcessActions.Kill(pid, name);
 
     public string KillProcessGroup(string name) => ProcessActions.KillAll(name);
 
@@ -40,7 +41,7 @@ public class CornBridge(MainForm form)
 
     public void SearchProcessOnline(string name) => ProcessActions.SearchOnline(name);
 
-    public bool IsProcessProtected(string name) => ProcessActions.IsProtected(name);
+    public bool IsProcessProtected(string name) => !ProcessActions.IsValidName(name) || ProcessActions.IsProtected(name);
 
     public bool GetOverlayEnabled() => SettingsManager.Current.OverlayEnabled;
 

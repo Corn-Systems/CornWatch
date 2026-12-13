@@ -26,6 +26,7 @@ static class Program
         try
         {
             SessionLog.SessionHeader();
+            Core.StartupManager.RepairIfStale();
 
             Application.ThreadException += (_, e) => SessionLog.Write("UNHANDLED_THREAD", e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>

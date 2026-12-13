@@ -8,7 +8,9 @@ namespace CornWatch.Core;
 /// Adapters (name, VRAM size, LUID) come from DXGI; load comes from the
 /// "GPU Engine" perf category, which has one instance per process per engine.
 /// The whole category is re-read every tick so processes that start or exit
-/// after launch are counted correctly.
+/// after launch are counted correctly. The adapter list is re-checked every 30 s:
+/// a driver update or an eGPU replug gives an adapter a new LUID, and without the
+/// re-check its load and VRAM would read 0 until CornWatch restarted.
 /// </summary>
 internal sealed class GpuMonitor : IDisposable
 {
@@ -18,35 +20,72 @@ internal sealed class GpuMonitor : IDisposable
 
     private sealed record GpuSlot(DxgiAdapter Adapter, PerformanceCounter? VramUsed, object? SensorDevice);
 
+    private const long AdapterRecheckMs = 30_000;
+
     private readonly HardwareSensors _sensors;
-    private readonly List<GpuSlot> _slots = [];
+    private List<GpuSlot> _slots = [];
     private Dictionary<string, CounterSample> _prevSamples = new(StringComparer.OrdinalIgnoreCase);
     private bool _engineReadFailed;
     private bool _disposed;
+    private long _nextAdapterCheck;
+    private volatile string _debugSensorDump = string.Empty;
 
-    public string DebugSensorDump { get; }
+    // Read from the UI thread (GPU / Sensor Debug); rebuilt on the poll thread when adapters change.
+    public string DebugSensorDump => _debugSensorDump;
 
     public GpuMonitor(HardwareSensors sensors)
     {
         this._sensors = sensors;
-        var adapters = DxgiAdapters.Enumerate();
-        var devices = sensors.MatchGpus([.. adapters.Select(a => a.Name)]);
-        var memoryInstances = InstanceNames(MemoryCategory);
-        for (var i = 0; i < adapters.Count; i++)
-            _slots.Add(new GpuSlot(adapters[i], CreateVramCounter(memoryInstances, adapters[i].LuidTag), devices[i]));
+        BuildSlots(DxgiAdapters.Enumerate());
+    }
 
-        DebugSensorDump = (_slots.Count == 0
+    private void BuildSlots(List<DxgiAdapter> adapters)
+    {
+        var devices = _sensors.MatchGpus([.. adapters.Select(a => a.Name)]);
+        var memoryInstances = InstanceNames(MemoryCategory);
+        var slots = new List<GpuSlot>(adapters.Count);
+        for (var i = 0; i < adapters.Count; i++)
+            slots.Add(new GpuSlot(adapters[i], CreateVramCounter(memoryInstances, adapters[i].LuidTag), devices[i]));
+
+        var old = _slots;
+        _slots = slots;
+        foreach (var slot in old) slot.VramUsed?.Dispose();
+        _prevSamples.Clear();
+        _nextAdapterCheck = Environment.TickCount64 + AdapterRecheckMs;
+
+        _debugSensorDump = (slots.Count == 0
             ? "No hardware GPU adapters found via DXGI."
-            : "Adapters (DXGI):\n" + string.Join("\n", _slots.Select(s =>
+            : "Adapters (DXGI):\n" + string.Join("\n", slots.Select(s =>
                 $"  {s.Adapter.Name}  VRAM={s.Adapter.DedicatedBytes / 1048576f:0} MB  {s.Adapter.LuidTag}  " +
                 $"vram-counter={(s.VramUsed is null ? "no" : "ok")}  sensors={(s.SensorDevice is null ? "no" : "ok")}")))
-            + "\n" + sensors.Describe();
-        SessionLog.Write("[GPU] " + DebugSensorDump.Replace("\n", " | "));
+            + "\n" + _sensors.Describe();
+        SessionLog.Write("[GPU] " + _debugSensorDump.Replace("\n", " | "));
     }
+
+    // Every 30 s: if the set of adapter LUIDs changed (driver update, GPU reset, eGPU plugged or
+    // unplugged), rebuild the slots and their counters.
+    private void RecheckAdapters()
+    {
+        var now = Environment.TickCount64;
+        if (now < _nextAdapterCheck) return;
+        _nextAdapterCheck = now + AdapterRecheckMs;
+
+        var adapters = DxgiAdapters.Enumerate();
+        // An empty list is a failed enumeration (every PC has a display adapter): keep what we have.
+        if (adapters.Count == 0) return;
+        if (SameLuids(adapters.Select(a => a.LuidTag), _slots.Select(s => s.Adapter.LuidTag))) return;
+        SessionLog.Write($"[GPU] adapters changed ({_slots.Count} → {adapters.Count}); re-reading them");
+        BuildSlots(adapters);
+    }
+
+    internal static bool SameLuids(IEnumerable<string> a, IEnumerable<string> b) =>
+        new HashSet<string>(a, StringComparer.OrdinalIgnoreCase).SetEquals(b);
 
     public List<GpuInfo> Read()
     {
         if (_disposed) return [];
+        try { RecheckAdapters(); }
+        catch (Exception ex) { SessionLog.Write("GPU_RECHECK", ex); }
 
         var loads = ReadEngineLoads();
         var result = new List<GpuInfo>(_slots.Count);

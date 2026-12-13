@@ -57,6 +57,7 @@ CornWatch/
 ├── Core/
 │   ├── SystemMonitor.cs         Background polling engine (builds each snapshot)
 │   ├── HealthEvaluator.cs       Health score + alerts from one table of checks
+│   ├── SustainTracker.cs        How long each usage check has been over its threshold
 │   ├── GpuMonitor.cs            Per-GPU load, VRAM and sensors
 │   ├── HardwareSensors.cs       LibreHardwareMonitor wrapper (GPU/CPU/drive/battery sensors)
 │   ├── DriveHealthMonitor.cs    Physical drive health, wear and temperature
@@ -121,7 +122,7 @@ System APIs (PerformanceCounter + Win32 + WMI + DXGI)
 ```
 # Prerequisites: .NET 10 SDK, Windows 10/11, WebView2 Runtime
 dotnet restore
-dotnet run
+dotnet run --project CornWatch
 ```
 
 > **Note:** GPU temperature, fan speed and power draw work without admin rights.
@@ -143,6 +144,7 @@ and survive reinstalls. Everything except window size is editable from the
 **Settings** button in the dashboard:
 
 - Poll interval (default 1 s, slows to 5 s in tray)
+- Usage alert delay: how long CPU / RAM / VRAM must stay over a threshold before alerting (default 30 s)
 - Window size (stored in 96-DPI pixels, so it is the same on any monitor) and state
 - Start minimized to tray
 - All alert thresholds (CPU %, CPU temp, RAM %, disk %, GPU temp, VRAM %)

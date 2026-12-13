@@ -22,9 +22,8 @@ internal static class Theme
     public static readonly Color TextDim = Color.FromArgb(160, 157, 192);    // #a09dc0
     public static readonly Color TextSec = Color.FromArgb(106, 103, 155);    // #6a679b
 
-    // Same thresholds as pctColor() in Dashboard.html.
-    public static Color ForPercent(float pct) => pct > 85 ? Danger : pct > 65 ? Warning : Success;
-
-    // Same thresholds as tempColor() in Dashboard.html.
-    public static Color ForTemp(float celsius) => celsius > 90 ? Danger : celsius > 75 ? Warning : Success;
+    // Same rule as levelColor() in Dashboard.html and as HealthEvaluator: red above the critical
+    // threshold, amber above the warning one, so a colour always agrees with the alert list.
+    public static Color ForLevel(float value, float warn, float crit) =>
+        value > crit ? Danger : value > warn ? Warning : Success;
 }

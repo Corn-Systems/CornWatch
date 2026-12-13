@@ -3,6 +3,35 @@
 All notable changes to CornWatch are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — fixes for 1.0.0
+
+### Added
+
+- **Usage alerts wait before firing.** CPU, RAM and VRAM usage must stay over a threshold for 30 seconds (Settings → "Usage alerts after", 0–600 s, 0 = at once) before they raise an alert or cost score. A game loading or a compile starting no longer pops a critical notification. Temperatures, disk space and drive health still alert at once.
+- Tests for the startup entry, process-kill guards, sustained alerts, pre-release version comparison, the dashboard navigation guard and GPU adapter changes.
+
+### Changed
+
+- **Colours follow your alert thresholds.** The dashboard and overlay colour CPU, RAM, disk, VRAM and temperatures by the same warning/critical values that raise alerts, so a CPU at 87 °C with an 85 °C critical threshold now shows red, not amber. The overlay's GPU load is neutral, as on the dashboard.
+- A full GPU (VRAM over the critical threshold) raises a warning, never a critical alert: games fill VRAM by design.
+- The log writes a repeated message at most once a minute, with a count, instead of collapsing only back-to-back repeats.
+- Health history is stored in UTC. Existing `history.json` files are converted on load.
+- Test packages: Microsoft.NET.Test.Sdk 18.13.0, xunit 2.9.3, xunit.runner.visualstudio 4.0.2.
+
+### Fixed
+
+- **Launch at startup did nothing in the portable build.** The Run entry always pointed at `CornWatch.exe`, but the portable file is `CornWatch-Portable.exe`. It now records the running exe's real path, reads as off when it points at another copy, and is repaired at launch when the exe it names no longer exists.
+- **Ending a process could kill the wrong program.** The process menu sent only the PID, which Windows reuses. It now sends the name too, and the kill is refused if that PID belongs to a different program.
+- **The portable build could end itself** from its own process menu (self-protection matched only the name `CornWatch`). CornWatch now refuses its own PID and its own process name.
+- **The dashboard could be replaced by any dropped file or link,** which then had access to the bridge that ends processes. External drops are off, the WebView only navigates to the dashboard itself, popups other than the sensor-debug window are blocked, and Release builds disable browser shortcut keys and zoom. Bridge inputs (PIDs, process names) are validated.
+- **The health badge stayed green down to a score of 35.** The badge, its dot and the 24-hour line now turn amber below 80 and red below 50.
+- **Uninstalling left the startup entry behind,** so Windows tried to start a deleted exe at every sign-in. The uninstaller now removes it, and setup/uninstall detect a running copy through its mutex (`AppMutex`).
+- **GPU load and VRAM read 0 after a driver update or eGPU replug** until restart. The adapter list is re-checked every 30 seconds and rebuilt when it changes.
+- "End process" on a grouped row (such as chrome (20)) ended an arbitrary instance. Grouped rows now offer only "End all N".
+- Saving Settings could undo an overlay toggle made with Ctrl+Alt+O while the dialog was open. Saving now applies only the fields changed in the dialog to the current settings.
+- A release (1.0.0) is now reported as newer than its pre-releases (1.0.0-rc.1), so testers on an RC are told about the final release.
+- README: `dotnet run --project CornWatch` (a bare `dotnet run` fails at the repo root).
+
 ## [0.4.0] — 2026-11-26
 
 ### Added

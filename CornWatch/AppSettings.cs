@@ -7,6 +7,7 @@ namespace CornWatch;
 internal sealed class AppSettings
 {
     public const int MinPollIntervalMs = 250, MaxPollIntervalMs = 30_000;
+    public const int MaxAlertSustainSeconds = 600;
 
     // Window size in 96-DPI pixels (MainForm scales it for the monitor's DPI).
     public int WindowWidth { get; set; } = 1280;
@@ -17,6 +18,10 @@ internal sealed class AppSettings
     public int PollIntervalMs { get; set; } = 1000;
     public bool CheckForUpdates { get; set; } = true;
     public bool NotifyOnCritical { get; set; } = true;    // tray balloon when a critical alert appears
+
+    // CPU, RAM and VRAM usage must stay over a threshold this long before it alerts (0 = at once).
+    // Temperatures, disk space and drive health always alert at once.
+    public int AlertSustainSeconds { get; set; } = 30;
 
     public float CpuWarnPercent { get; set; } = 70f;
     public float CpuCritPercent { get; set; } = 90f;
@@ -48,6 +53,7 @@ internal sealed class AppSettings
     public void Normalize()
     {
         PollIntervalMs = ClampPollInterval(PollIntervalMs);
+        AlertSustainSeconds = Math.Clamp(AlertSustainSeconds, 0, MaxAlertSustainSeconds);
         (CpuWarnPercent, CpuCritPercent) = Pair(CpuWarnPercent, CpuCritPercent, 100f);
         (RamWarnPercent, RamCritPercent) = Pair(RamWarnPercent, RamCritPercent, 100f);
         (DiskWarnPercent, DiskCritPercent) = Pair(DiskWarnPercent, DiskCritPercent, 100f);

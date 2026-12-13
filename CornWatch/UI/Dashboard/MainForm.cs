@@ -367,7 +367,9 @@ public class MainForm : Form
 
     private async Task InitWebViewAsync()
     {
-        var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Theme.Bg };
+        // AllowExternalDrop = false: a file or link dropped on the window would otherwise load in
+        // place of the dashboard, with cornBridge (which can end processes) still exposed to it.
+        var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Theme.Bg, AllowExternalDrop = false };
         try
         {
             Controls.Add(view);
@@ -375,7 +377,7 @@ public class MainForm : Form
             var environment = await CoreWebView2Environment.CreateAsync(null, AppPaths.WebViewDataDir);
             await view.EnsureCoreWebView2Async(environment);
 
-            var htmlPath = AppResources.ExtractDashboard();
+            var dashboardPath = AppResources.ExtractDashboard();
 
             var core = view.CoreWebView2;
             core.AddHostObjectToScript("cornBridge", new CornBridge(this));
@@ -383,9 +385,32 @@ public class MainForm : Form
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
+            // F5 would wipe the live charts and Ctrl+wheel / Ctrl+± would break the fixed layout.
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
 #endif
-            core.NavigationCompleted += (_, e) => _webViewReady = e.IsSuccess;
-            core.Navigate(new Uri(htmlPath).AbsoluteUri);
+            // The dashboard is the only page this WebView may ever show.
+            core.NavigationStarting += (_, e) =>
+            {
+                if (IsDashboard(e.Uri, dashboardPath)) return;
+                e.Cancel = true;
+                SessionLog.Write("[WEBVIEW2] blocked navigation to " + e.Uri);
+            };
+            core.FrameNavigationStarting += (_, e) =>
+            {
+                if (IsDashboard(e.Uri, dashboardPath)) return;
+                e.Cancel = true;
+                SessionLog.Write("[WEBVIEW2] blocked frame navigation to " + e.Uri);
+            };
+            // Only the blank GPU / Sensor Debug window may open; any other popup is dropped.
+            core.NewWindowRequested += (_, e) =>
+            {
+                if (e.Uri is "" or "about:blank") return;
+                e.Handled = true;
+                SessionLog.Write("[WEBVIEW2] blocked new window for " + e.Uri);
+            };
+            core.NavigationCompleted += (_, e) => _webViewReady = e.IsSuccess && IsDashboard(core.Source, dashboardPath);
+            core.Navigate(new Uri(dashboardPath).AbsoluteUri);
             _webView = view;
         }
         catch (Exception ex)
@@ -409,6 +434,22 @@ public class MainForm : Form
             };
             SetFallbackFont(_fallbackLabel);
             Controls.Add(_fallbackLabel);
+        }
+    }
+
+    // True for the extracted dashboard file itself (any #fragment or ?query ignored). Compared as
+    // file paths, not URI strings, so percent-encoding differences can't block the real page.
+    internal static bool IsDashboard(string? uri, string dashboardPath)
+    {
+        if (string.IsNullOrEmpty(uri) || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed) || !parsed.IsFile) return false;
+        try
+        {
+            return string.Equals(Path.GetFullPath(parsed.LocalPath), Path.GetFullPath(dashboardPath), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            SessionLog.Write("WEBVIEW2_URI", ex);
+            return false;
         }
     }
 

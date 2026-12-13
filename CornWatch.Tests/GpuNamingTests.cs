@@ -39,4 +39,12 @@ public class GpuNamingTests
         Assert.Equal(
             GpuMonitor.EngineKeyOf("pid_1_luid_0x00000000_0x00014A30_phys_0_eng_0_engtype_3D"),
             GpuMonitor.EngineKeyOf("pid_2_luid_0x00000000_0x00014A30_phys_0_eng_0_engtype_3D"));
+
+    [Fact]
+    public void AdapterChangeIsDetectedByLuid()
+    {
+        Assert.True(GpuMonitor.SameLuids(["luid_0x00000000_0x0001", "luid_0x00000000_0x0002"], ["LUID_0x00000000_0x0002", "luid_0x00000000_0x0001"]));
+        Assert.False(GpuMonitor.SameLuids(["luid_0x00000000_0x0001"], ["luid_0x00000000_0x0003"]));
+        Assert.False(GpuMonitor.SameLuids(["luid_0x00000000_0x0001"], []));
+    }
 }

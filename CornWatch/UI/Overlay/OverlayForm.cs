@@ -17,6 +17,7 @@ internal sealed class OverlayForm : Form
     private static readonly string[] _labels = ["CPU", "GPU", "RAM", "BAT"];
 
     private SystemSnapshot? _snap;
+    private AppSettings _settings = SettingsManager.Current;
     private Font _font = null!, _bold = null!;
     private float _scale = 1f;
     private string _corner = "TopRight";
@@ -60,6 +61,7 @@ internal sealed class OverlayForm : Form
 
     public void ApplySettings(AppSettings settings)
     {
+        _settings = settings;
         _alpha = (byte)Math.Round(settings.OverlayOpacityPercent / 100.0 * 255);
         _corner = settings.OverlayCorner;
         ApplyAlpha();
@@ -152,7 +154,7 @@ internal sealed class OverlayForm : Form
         _rowHeight = TextRenderer.MeasureText("Ag", _bold, Size.Empty, flags).Height;
     }
 
-    private static int RowCount(SystemSnapshot? snap) => Rows(snap).Count();
+    private int RowCount(SystemSnapshot? snap) => Rows(snap).Count();
 
     private void Relayout()
     {
@@ -169,8 +171,9 @@ internal sealed class OverlayForm : Form
     }
 
     // (label, value, value colour, optional second column, its colour)
-    private static IEnumerable<(string, string, Color, string?, Color)> Rows(SystemSnapshot? s)
+    private IEnumerable<(string, string, Color, string?, Color)> Rows(SystemSnapshot? s)
     {
+        var c = _settings;
         if (s is null)
         {
             yield return ("CPU", "…", Theme.TextDim, null, Theme.TextDim);
@@ -178,14 +181,15 @@ internal sealed class OverlayForm : Form
         }
 
         var cpuTemp = s.CpuTempAvailable && s.CpuTemperature > 0 ? s.CpuTemperature : (float?)null;
-        yield return ("CPU", $"{s.CpuTotalUsage:0}%", Theme.ForPercent(s.CpuTotalUsage),
-            cpuTemp is { } ct ? $"{ct:0}°C" : "—", cpuTemp is { } ct2 ? Theme.ForTemp(ct2) : Theme.TextSec);
+        yield return ("CPU", $"{s.CpuTotalUsage:0}%", Theme.ForLevel(s.CpuTotalUsage, c.CpuWarnPercent, c.CpuCritPercent),
+            cpuTemp is { } ct ? $"{ct:0}°C" : "—", cpuTemp is { } ct2 ? Theme.ForLevel(ct2, c.CpuWarnTempC, c.CpuCritTempC) : Theme.TextSec);
 
         if (s.Gpus.FirstOrDefault() is { } gpu)
-            yield return ("GPU", $"{gpu.UsagePercent:0}%", Theme.ForPercent(gpu.UsagePercent),
-                gpu.TemperatureCelsius is { } gt ? $"{gt:0}°C" : "—", gpu.TemperatureCelsius is { } gt2 ? Theme.ForTemp(gt2) : Theme.TextSec);
+            // GPU load has no threshold of its own (a game is meant to max it), so it stays neutral.
+            yield return ("GPU", $"{gpu.UsagePercent:0}%", Theme.TextPri,
+                gpu.TemperatureCelsius is { } gt ? $"{gt:0}°C" : "—", gpu.TemperatureCelsius is { } gt2 ? Theme.ForLevel(gt2, c.GpuWarnTempC, c.GpuCritTempC) : Theme.TextSec);
 
-        yield return ("RAM", $"{s.RamUsagePercent:0}%", Theme.ForPercent(s.RamUsagePercent), null, Theme.TextSec);
+        yield return ("RAM", $"{s.RamUsagePercent:0}%", Theme.ForLevel(s.RamUsagePercent, c.RamWarnPercent, c.RamCritPercent), null, Theme.TextSec);
 
         if (s.Battery is { } b)
             // "+" = plugged in (Courier New has no lightning-bolt glyph).

@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace CornWatch;
 
 // Persists a rolling 24-hour history of the health score, one entry per minute
-// (average score, peak alert count). Samples arrive every poll tick; a minute is
+// (average score, peak alert count). Timestamps are UTC, so the daylight-saving change
+// can't write an hour out of order or trim the wrong entries. Samples arrive every poll tick; a minute is
 // written to disk when it completes, so disk I/O stays negligible at any poll rate.
 internal sealed class HealthHistory
 {
@@ -40,8 +41,8 @@ internal sealed class HealthHistory
 
     public void Append(int score, int alertCount)
     {
-        var now = DateTime.Now;
-        var minute = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Kind);
+        var now = DateTime.UtcNow;
+        var minute = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc);
         lock (_ring)
         {
             if (_bucketSamples > 0 && minute != _bucketMinute)
@@ -89,7 +90,7 @@ internal sealed class HealthHistory
 
     private void Trim()
     {
-        var cutoff = DateTime.Now - _window;
+        var cutoff = DateTime.UtcNow - _window;
         _ring.RemoveAll(e => e.Timestamp < cutoff);
     }
 
@@ -100,6 +101,8 @@ internal sealed class HealthHistory
             if (!File.Exists(AppPaths.HistoryFile)) return;
             var entries = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(AppPaths.HistoryFile), _json);
             if (entries is null) return;
+            // 0.4.0 and earlier wrote local times (with their offset); store everything as UTC.
+            foreach (var e in entries) e.Timestamp = e.Timestamp.ToUniversalTime();
             _ring.AddRange(entries.OrderBy(e => e.Timestamp));
             Trim();
             SessionLog.Write($"[HISTORY] loaded {_ring.Count} entries");
