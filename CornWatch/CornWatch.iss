@@ -1,16 +1,20 @@
-; ─────────────────────────────────────────────────────────────────────────
-; CornWatch.iss — Corn Systems installer script (Inno Setup 6.x)
+﻿; ─────────────────────────────────────────────────────────────────────────
+; CornWatch.iss — Corn Systems installer script (Inno Setup 7.x; 6.x also works)
 ;
 ; Lives in:  CornWatch\CornWatch\  (next to the .csproj)
 ;
-; USAGE:
-;   1. Publish (from CornWatch\CornWatch\):
-;        dotnet publish -c Release
+; USAGE: run build-cornwatch.cmd in the repo root. It runs the tests, publishes the portable
+; exe to publish\, signs it when a certificate is configured, compiles this script with
+; /DPublishDir=publish, and collects everything in release\. By hand, from this folder:
+;   1. dotnet publish -c Release
 ;      Output: bin\Release\net10.0-windows\win-x64\publish\CornWatch.exe
 ;      (publish the project, not the .sln — the solution also contains the test project)
-;   2. Compile:
-;        ISCC.exe CornWatch.iss
+;   2. ISCC.exe CornWatch.iss
 ;   3. Output: installer_output\CornWatch-Setup-<version>.exe
+;
+; SIGNING: build-cornwatch.cmd passes /DSIGN plus /Ssigntool=<signtool command> when a code-signing
+; certificate is set up. Then Setup.exe and the uninstaller it writes are signed too.
+; Without /DSIGN the script builds unsigned.
 ;
 ; The version is read from the published exe so it can't drift from the .csproj.
 ; ─────────────────────────────────────────────────────────────────────────
@@ -19,7 +23,10 @@
 #define MyAppPublisher "Corn Systems"
 #define MyAppURL       "https://github.com/Corn-Systems/CornWatch"
 #define MyAppExeName   "CornWatch.exe"
-#define PublishDir     "bin\Release\net10.0-windows\win-x64\publish"
+; build-cornwatch.cmd overrides this with /DPublishDir=publish.
+#ifndef PublishDir
+  #define PublishDir   "bin\Release\net10.0-windows\win-x64\publish"
+#endif
 #define FullVersion    GetVersionNumbersString(PublishDir + "\" + MyAppExeName)
 ; Drop the fourth (always 0) part: 0.4.0.0 -> 0.4.0
 #define MyAppVersion   Copy(FullVersion, 1, RPos(".", FullVersion) - 1)
@@ -55,6 +62,10 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
+#ifdef SIGN
+SignTool=signtool
+SignedUninstaller=yes
+#endif
 ; Prompt to close a running instance before copying files
 CloseApplications=yes
 RestartApplications=no

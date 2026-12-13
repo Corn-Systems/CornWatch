@@ -164,6 +164,21 @@ the `.csproj`. It produces a per-machine installer to `Program Files\CornWatch`
 with Desktop and Start Menu shortcuts, an uninstaller entry, and an optional
 WebView2 Evergreen bootstrapper.
 
+The easy way: install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and [Inno Setup 7](https://jrsoftware.org/isinfo.php), then double-click
+`build-cornwatch.cmd` in the repo root. It runs the tests, builds both exes, and
+opens `CornWatch\release\` with:
+
+- `CornWatch-Portable.exe`
+- `CornWatch-Setup-<version>.exe`
+- `SHA256SUMS.txt`
+
+Set `SKIP_TESTS=1` to skip the tests. Set `SIGN_CERT_SHA1` (a certificate
+thumbprint) or `SIGN_PFX` + `SIGN_PFX_PASSWORD` first to sign the exes, the
+installer and its uninstaller; see the top of the script.
+
+By hand:
+
 ```
 cd CornWatch
 dotnet publish -c Release

@@ -48,6 +48,8 @@
     <DebugType>embedded</DebugType>
     <!-- Keep NuGet packages' XML doc files out of the publish folder (and so out of the installer). -->
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- build-cornwatch.cmd writes these next to the project; keep them out of the build's item globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish\**;installer_output\**;release\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

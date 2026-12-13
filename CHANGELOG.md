@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`build-cornwatch.cmd`** in the repo root: runs the tests, publishes `CornWatch-Portable.exe`, compiles `CornWatch-Setup-<version>.exe` with Inno Setup 7 (or 6), writes `SHA256SUMS.txt`, and opens the `release\` folder. Optional code signing via `SIGN_CERT_SHA1` or `SIGN_PFX`, as in Win11 Optimizer; the installer script takes `/DSIGN` and `/DPublishDir`.
 - **Usage alerts wait before firing.** CPU, RAM and VRAM usage must stay over a threshold for 30 seconds (Settings → "Usage alerts after", 0–600 s, 0 = at once) before they raise an alert or cost score. A game loading or a compile starting no longer pops a critical notification. Temperatures, disk space and drive health still alert at once.
 - Tests for the startup entry, process-kill guards, sustained alerts, pre-release version comparison, the dashboard navigation guard and GPU adapter changes.
 

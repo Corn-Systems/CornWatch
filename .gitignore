@@ -32,8 +32,9 @@ project.lock.json
 settings.json
 history.json
 
-# ── Inno Setup output ─────────────────────────────────────────
+# ── Inno Setup output / build-cornwatch.cmd release folder ───
 installer_output/
+release/
 
 # ── WebView2 bootstrapper (downloaded separately — see .iss) ──
 MicrosoftEdgeWebView2Setup.exe
