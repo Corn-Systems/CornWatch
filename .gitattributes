@@ -1,0 +1,13 @@
+# Line endings: LF in the repo, native (CRLF on Windows) in the working copy,
+# whatever each machine's core.autocrlf is set to.
+* text=auto
+
+# Batch files keep CRLF everywhere; cmd.exe can mis-parse labels and goto in LF files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binaries: never convert.
+*.ico binary
+*.png binary
+*.exe binary
+*.dll binary

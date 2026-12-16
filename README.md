@@ -159,7 +159,7 @@ alongside settings in `history.json` and persists across restarts.
 
 ## Installer
 
-A ready-to-compile Inno Setup 6 script (`CornWatch.iss`) is included next to
+A ready-to-compile Inno Setup 7 script (`CornWatch.iss`; 6 also works) is included next to
 the `.csproj`. It produces a per-machine installer to `Program Files\CornWatch`
 with Desktop and Start Menu shortcuts, an uninstaller entry, and an optional
 WebView2 Evergreen bootstrapper.

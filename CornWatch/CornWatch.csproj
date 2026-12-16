@@ -26,7 +26,7 @@
 
     <!-- Single source of truth for the version.  AppInfo.cs reads it via
          AssemblyInformationalVersionAttribute; never hardcode elsewhere. -->
-    <Version>0.4.0</Version>
+    <Version>1.0.0</Version>
     <Company>Corn Systems</Company>
     <Authors>Corn Systems</Authors>
     <Product>CornWatch</Product>
