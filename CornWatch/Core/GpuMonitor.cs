@@ -25,12 +25,13 @@ internal sealed class GpuMonitor : IDisposable
     private readonly HardwareSensors _sensors;
     private List<GpuSlot> _slots = [];
     private Dictionary<string, CounterSample> _prevSamples = new(StringComparer.OrdinalIgnoreCase);
-    private bool _engineReadFailed;
+    private readonly RetryGate _engineGate = new();
     private bool _disposed;
     private long _nextAdapterCheck;
+    private string _adapterSummary = string.Empty;
     private volatile string _debugSensorDump = string.Empty;
 
-    // Read from the UI thread (GPU / Sensor Debug); rebuilt on the poll thread when adapters change.
+    // Read from the UI thread (GPU / Sensor Debug); rebuilt on the poll thread every tick.
     public string DebugSensorDump => _debugSensorDump;
 
     public GpuMonitor(HardwareSensors sensors)
@@ -53,14 +54,16 @@ internal sealed class GpuMonitor : IDisposable
         _prevSamples.Clear();
         _nextAdapterCheck = Environment.TickCount64 + AdapterRecheckMs;
 
-        _debugSensorDump = (slots.Count == 0
+        _adapterSummary = slots.Count == 0
             ? "No hardware GPU adapters found via DXGI."
             : "Adapters (DXGI):\n" + string.Join("\n", slots.Select(s =>
                 $"  {s.Adapter.Name}  VRAM={s.Adapter.DedicatedBytes / 1048576f:0} MB  {s.Adapter.LuidTag}  " +
-                $"vram-counter={(s.VramUsed is null ? "no" : "ok")}  sensors={(s.SensorDevice is null ? "no" : "ok")}")))
-            + "\n" + _sensors.Describe();
+                $"vram-counter={(s.VramUsed is null ? "no" : "ok")}  sensors={(s.SensorDevice is null ? "no" : "ok")}"));
+        RefreshSensorDump();
         SessionLog.Write("[GPU] " + _debugSensorDump.Replace("\n", " | "));
     }
+
+    private void RefreshSensorDump() => _debugSensorDump = _adapterSummary + "\n" + _sensors.Describe();
 
     // Every 30 s: if the set of adapter LUIDs changed (driver update, GPU reset, eGPU plugged or
     // unplugged), rebuild the slots and their counters.
@@ -86,6 +89,8 @@ internal sealed class GpuMonitor : IDisposable
         if (_disposed) return [];
         try { RecheckAdapters(); }
         catch (Exception ex) { SessionLog.Write("GPU_RECHECK", ex); }
+        try { RefreshSensorDump(); }
+        catch (Exception ex) { SessionLog.Write("GPU_SENSOR_DUMP", ex); }
 
         var loads = ReadEngineLoads();
         var result = new List<GpuInfo>(_slots.Count);
@@ -128,7 +133,7 @@ internal sealed class GpuMonitor : IDisposable
     private Dictionary<string, (float threeD, float compute)> ReadEngineLoads()
     {
         var loads = new Dictionary<string, (float threeD, float compute)>(StringComparer.OrdinalIgnoreCase);
-        if (_engineReadFailed || _slots.Count == 0) return loads;
+        if (_slots.Count == 0 || !_engineGate.IsOpen(Environment.TickCount64)) return loads;
         var perEngine = new Dictionary<string, (string tag, bool is3D, float load)>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -152,6 +157,7 @@ internal sealed class GpuMonitor : IDisposable
                 perEngine[engine] = (tag, is3D, sum + value);
             }
             _prevSamples = samples;
+            _engineGate.Succeeded();
 
             foreach (var (tag, is3D, load) in perEngine.Values)
             {
@@ -161,8 +167,10 @@ internal sealed class GpuMonitor : IDisposable
         }
         catch (Exception ex)
         {
-            // Category missing (very old Windows / no WDDM 2.x driver) — don't retry every tick.
-            _engineReadFailed = true;
+            // A one-off failure (driver restarting) or a missing category (very old Windows / no
+            // WDDM 2.x driver) — try again later, but not every tick.
+            _engineGate.Failed(Environment.TickCount64);
+            _prevSamples.Clear();
             SessionLog.Write("GPU_READ_ENGINES", ex);
         }
         return loads;

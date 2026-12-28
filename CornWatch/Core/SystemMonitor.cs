@@ -122,6 +122,7 @@ public sealed class SystemMonitor : IDisposable
             DiskReadMbps = NextValue(_diskRead) / 1_048_576f,
             DiskWriteMbps = NextValue(_diskWrite) / 1_048_576f,
             UptimeSeconds = Environment.TickCount64 / 1000,
+            IsElevated = AppInfo.IsElevated,
         };
 
         Guarded("MONITOR_SENSORS", _sensors.Update);
@@ -172,7 +173,7 @@ public sealed class SystemMonitor : IDisposable
         snap.CpuName = _cpuName;
         snap.CpuBaseSpeedMhz = _cpuBaseMhz;
 
-        // Both sources need elevation; the dashboard shows "N/A — run as admin" when neither reports.
+        // Both sources need elevation; the dashboard shows N/A, and why, when neither reports.
         if (_sensors.ReadCpuTemperature() is { } sensorTemp)
         {
             snap.CpuTempAvailable = true;

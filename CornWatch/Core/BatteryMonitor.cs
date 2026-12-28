@@ -10,12 +10,11 @@ internal sealed class BatteryMonitor(HardwareSensors sensors)
     {
         var status = SystemInformation.PowerStatus;
         var lhm = sensors.ReadBattery();
-        var noBattery = status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)
-                        || (status.BatteryChargeStatus == BatteryChargeStatus.Unknown && lhm is null);
-        if (noBattery) return null;
+        if (!HasBattery(status.BatteryChargeStatus, lhm is not null)) return null;
 
         var charge = status.BatteryLifePercent is >= 0f and <= 1f ? status.BatteryLifePercent * 100f : lhm?.ChargePercent ?? 0f;
-        var charging = status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging);
+        var charging = status.BatteryChargeStatus != BatteryChargeStatus.Unknown
+                       && status.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging);
         var onAc = status.PowerLineStatus == PowerLineStatus.Online;
 
         // LibreHardwareMonitor reports capacities in mWh.
@@ -42,4 +41,9 @@ internal sealed class BatteryMonitor(HardwareSensors sensors)
             RemainingSeconds = remaining,
         };
     }
+
+    // Unknown is 255 — every flag set, NoSystemBattery included — so it has to be tested first.
+    // Then the battery's own data decides.
+    internal static bool HasBattery(BatteryChargeStatus status, bool hasBatteryData) =>
+        status == BatteryChargeStatus.Unknown ? hasBatteryData : !status.HasFlag(BatteryChargeStatus.NoSystemBattery);
 }

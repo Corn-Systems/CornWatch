@@ -14,6 +14,10 @@ internal static class ProcessActions
         "fontdrvhost", "dwm", "Ntoskrnl", "audiodg", "sihost", "spoolsv",
     };
 
+    // CornWatch's dashboard runs in WebView2 processes with this name; ending them blanks it. Other
+    // apps use the same name, and the processes can't be told apart in a grouped row.
+    private const string WebViewName = "msedgewebview2";
+
     // This process's own name: "CornWatch", or "CornWatch-Portable" for the portable build.
     private static readonly string _selfName = ReadSelfName();
 
@@ -31,10 +35,19 @@ internal static class ProcessActions
         }
     }
 
-    public static bool IsProtected(string name) =>
-        _protected.Contains(name)
-        || name.Equals(AppInfo.Name, StringComparison.OrdinalIgnoreCase)
-        || name.Equals(_selfName, StringComparison.OrdinalIgnoreCase);
+    public static bool IsProtected(string name) => ProtectionReason(name).Length > 0;
+
+    // Why a process can't be ended from CornWatch; empty when it can.
+    public static string ProtectionReason(string name)
+    {
+        if (!IsValidName(name)) return "That process can't be ended from here.";
+        if (_protected.Contains(name)) return $"{name} is a Windows system process and can't be ended from {AppInfo.Name}.";
+        if (name.Equals(AppInfo.Name, StringComparison.OrdinalIgnoreCase) || name.Equals(_selfName, StringComparison.OrdinalIgnoreCase))
+            return $"{AppInfo.Name} can't end itself. Use Exit in the tray menu.";
+        if (name.Equals(WebViewName, StringComparison.OrdinalIgnoreCase))
+            return $"{AppInfo.Name}'s own dashboard runs in {WebViewName}, so it can't be ended from here.";
+        return string.Empty;
+    }
 
     // The dashboard sends these back to us; anything else is refused before it reaches Process.*.
     internal static bool IsValidPid(int pid) => pid > 4;
@@ -55,7 +68,7 @@ internal static class ProcessActions
             using var p = Process.GetProcessById(pid);
             if (!p.ProcessName.Equals(expectedName, StringComparison.OrdinalIgnoreCase))
                 return $"{expectedName} has already exited (PID {pid} now belongs to {p.ProcessName}).";
-            if (IsProtected(p.ProcessName)) return $"{p.ProcessName} is a Windows system process and can't be ended from CornWatch.";
+            if (ProtectionReason(p.ProcessName) is { Length: > 0 } reason) return reason;
             p.Kill(entireProcessTree: false);
             SessionLog.Write($"[PROCESS] ended {p.ProcessName} (PID {pid})");
             return string.Empty;
@@ -67,8 +80,7 @@ internal static class ProcessActions
     // Ends every process with this name (a grouped row such as "chrome (20)").
     public static string KillAll(string name)
     {
-        if (!IsValidName(name)) return "That process can't be ended from here.";
-        if (IsProtected(name)) return $"{name} is a Windows system process and can't be ended from CornWatch.";
+        if (ProtectionReason(name) is { Length: > 0 } reason) return reason;
         int ended = 0, failed = 0;
         string? firstError = null;
         foreach (var p in Process.GetProcessesByName(name))

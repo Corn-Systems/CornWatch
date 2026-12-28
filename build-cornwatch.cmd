@@ -5,6 +5,7 @@ rem build-cornwatch.cmd - builds the CornWatch release files into CornWatch\rele
 rem   release\CornWatch-Portable.exe
 rem   release\CornWatch-Setup-<version>.exe
 rem   release\SHA256SUMS.txt
+rem   release\THIRD-PARTY-NOTICES.txt
 rem Needs the .NET 10 SDK and Inno Setup 7 (Inno Setup 6 also works).
 rem Double-click it, or run it from any folder. The version comes from <Version> in CornWatch.csproj.
 rem
@@ -95,6 +96,7 @@ if exist release rmdir /s /q release
 mkdir release || goto :fail
 copy /y "publish\CornWatch.exe" "release\CornWatch-Portable.exe" >nul || goto :fail
 copy /y "installer_output\%SETUP%" "release\%SETUP%" >nul || goto :fail
+copy /y "..\THIRD-PARTY-NOTICES.txt" "release\" >nul || goto :fail
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "Get-ChildItem release -Filter *.exe | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content -Encoding ascii release\SHA256SUMS.txt" || goto :fail
 
@@ -109,6 +111,7 @@ echo Done:
 echo   %CD%\release\CornWatch-Portable.exe
 echo   %CD%\release\%SETUP%
 echo   %CD%\release\SHA256SUMS.txt
+echo   %CD%\release\THIRD-PARTY-NOTICES.txt
 start "" explorer.exe "%CD%\release"
 echo.
 pause

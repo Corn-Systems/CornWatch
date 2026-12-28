@@ -10,6 +10,8 @@ public class SystemSnapshot
 {
     public DateTime Timestamp { get; set; } = DateTime.Now;
     public long UptimeSeconds { get; set; }
+    /// <summary>Running as administrator; the dashboard only suggests that when it would help.</summary>
+    public bool IsElevated { get; set; }
 
     public float CpuTotalUsage { get; set; }
     public float[] CpuCoreUsages { get; set; } = [];

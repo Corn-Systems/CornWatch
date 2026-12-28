@@ -94,6 +94,9 @@ Source: "{#PublishDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 #ifexist "..\LICENSE"
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 #endif
+#ifexist "..\THIRD-PARTY-NOTICES.txt"
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 ; Bundled only so [Code] can extract it to {tmp}; never copied to {app}.
 #ifexist "MicrosoftEdgeWebView2Setup.exe"
 Source: "MicrosoftEdgeWebView2Setup.exe"; Flags: dontcopy

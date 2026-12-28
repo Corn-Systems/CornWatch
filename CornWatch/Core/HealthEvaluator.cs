@@ -9,6 +9,11 @@ internal static class HealthEvaluator
     internal const int DriveFailingPoints = 25, DriveWarningPoints = 10, DriveWornPoints = 5, BatteryLowPoints = 5;
     internal const float DriveWornPercent = 90f, BatteryLowPercent = 10f, BatteryWornPercent = 40f;
 
+    // Integrated graphics get a small slice of system RAM as "dedicated" memory. It is nearly always
+    // full and Windows spills into shared memory by design, so it isn't worth an alert.
+    // Same value as VRAM_ALERT_MIN_MB in Dashboard.html.
+    internal const float VramAlertMinMb = 1024f;
+
     // sustain = null (tests, one-off evaluations) judges every value at once. The monitor passes its
     // tracker, so usage checks (CPU, RAM, VRAM) need AlertSustainSeconds over the line before they count.
     public static void Evaluate(SystemSnapshot s, AppSettings c, SustainTracker? sustain = null, DateTime? nowUtc = null)
@@ -91,6 +96,7 @@ internal static class HealthEvaluator
                 Check($"gpu{i}.temp", "GPU", temp, c.GpuWarnTempC, c.GpuCritTempC, 10, 25,
                     $"{who}GPU temp {temp:0}°C — running warm", $"{who}GPU temp {temp:0}°C — critical!");
             // Games fill VRAM by design, so a full card is worth a warning but never a critical balloon.
+            if (g.VramTotalMb is > 0f and < VramAlertMinMb) continue;
             Check($"gpu{i}.vram", "GPU", g.VramUsagePercent, c.GpuVramWarnPercent, c.GpuVramCritPercent, 7, 15,
                 $"{who}VRAM at {g.VramUsagePercent:0}%", $"{who}VRAM nearly full ({g.VramUsedMb:0}/{g.VramTotalMb:0} MB)",
                 usage: true, maxWarning: true);

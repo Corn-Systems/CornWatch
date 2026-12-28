@@ -41,7 +41,8 @@ public class CornBridge(MainForm form)
 
     public void SearchProcessOnline(string name) => ProcessActions.SearchOnline(name);
 
-    public bool IsProcessProtected(string name) => !ProcessActions.IsValidName(name) || ProcessActions.IsProtected(name);
+    // Why the row can't be ended ("" when it can); shown in place of the End button.
+    public string GetProcessProtection(string name) => ProcessActions.ProtectionReason(name);
 
     public bool GetOverlayEnabled() => SettingsManager.Current.OverlayEnabled;
 

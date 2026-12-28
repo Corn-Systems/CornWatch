@@ -77,7 +77,7 @@ internal sealed class HardwareSensors : IDisposable
             var life = drive.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Level && s.Value is not null
                 && s.Name.Contains("Life", IgnoreCase))?.Value;
             readings.Add(new StorageSensorReading(drive.Name,
-                Pick(drive, SensorType.Temperature, "Composite Temperature", "Temperature"),
+                Pick(drive, SensorType.Temperature, "Composite Temperature", "Temperature") is > 0f and var t ? t : null, // 0 = not reported
                 life is { } l ? Math.Clamp(l, 0f, 100f) : null));
         }
         return readings;

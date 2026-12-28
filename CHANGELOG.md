@@ -3,6 +3,37 @@
 All notable changes to CornWatch are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1] — Unreleased
+
+### Added
+
+- `THIRD-PARTY-NOTICES.txt`: licenses of the bundled components (LibreHardwareMonitor, HidSharp, WebView2, .NET…). Installed next to the exe and copied to `release\` for the portable build.
+- README: screenshot and download instructions.
+- Tests for alert notifications, sensor retries, battery detection, integrated-graphics VRAM and WebView2 protection.
+
+### Changed
+
+- **Easier to read.** Secondary text and the purple text are lighter (at least 4.5:1 contrast), and the 8–9 px text is now 10–11 px. Core numbers turn dark on bright cells.
+- **CPU and memory sparklines use a fixed 0–100% scale.** They scaled to their own peak, so memory steady at 35% looked the same as 90% and an idle CPU looked busy.
+- **The 24-hour health line is coloured piece by piece.** One bad minute used to turn the whole day red.
+- Drive temperatures are coloured by drive type: hard drives turn amber above 50 °C and red above 60 °C, SATA SSDs above 60 / 70 °C, NVMe above 70 / 80 °C. A drive that reports no temperature no longer shows 0 °C.
+- The title bar is dark, matching the dashboard.
+- The update check runs daily instead of only at launch, and retries within the hour when offline.
+
+### Fixed
+
+- **"End all" on `msedgewebview2` ended CornWatch's own dashboard.** It is now protected.
+- **The dashboard stayed blank if its WebView2 process crashed or was ended.** It now restarts by itself (up to 3 times in 5 minutes).
+- **Critical alerts could go unannounced.** An alert that cleared and returned within 5 minutes never notified, however long it then lasted. It is now announced when the 5 minutes are up, if still critical.
+- **One failed read turned off drive health or GPU load until restart.** Both are retried, after 30 seconds at first, then every 5 minutes.
+- **Clicks on Top Processes were sometimes ignored,** because the rows were replaced on every update. They are now updated in place, and the menu opens for the process that was pressed even if the list re-sorts.
+- The Network panel disappeared in windows narrower than about 1000 px, the Mem column was cut off, and the GPU name was squashed with two GPUs. All fit at the minimum window size.
+- "Run as admin" was still suggested for CPU temperature and drive wear when already running as administrator.
+- GPU / Sensor Debug showed the readings from launch. It now shows current ones.
+- The battery panel disappeared when Windows reported the battery status as unknown.
+- Leaving a number blank in Settings saved it as 0 (instant alerts, for the alert delay). It is now rejected.
+- Integrated graphics with under 1 GB of dedicated memory no longer raise "VRAM nearly full".
+
 ## [1.0.0] — 2026-12-16
 
 ### Added

@@ -16,7 +16,8 @@ internal sealed class DriveHealthMonitor(HardwareSensors sensors)
 
     private List<PhysicalDiskInfo> _last = [];
     private long _nextRefresh;
-    private bool _wmiUnavailable;
+    private List<PhysicalDiskInfo> _lastWindows = [];
+    private readonly RetryGate _wmiGate = new();
 
     public List<PhysicalDiskInfo> Read()
     {
@@ -24,7 +25,7 @@ internal sealed class DriveHealthMonitor(HardwareSensors sensors)
         if (now < _nextRefresh) return _last;
         _nextRefresh = now + RefreshMs;
 
-        var disks = QueryWindows();
+        var disks = QueryWindows(now);
         var smart = sensors.ReadStorage().ToList();
         foreach (var disk in disks)
         {
@@ -60,12 +61,14 @@ internal sealed class DriveHealthMonitor(HardwareSensors sensors)
     internal static string KindOf(int bus, int media) =>
         bus == BusNvme ? "NVMe" : media == MediaSsd ? "SSD" : media == MediaHdd ? "HDD" : "Drive";
 
-    private List<PhysicalDiskInfo> QueryWindows()
+    private List<PhysicalDiskInfo> QueryWindows(long now)
     {
-        if (_wmiUnavailable) return [];
+        // A failed query (busy at sign-in, service restarting) is retried; meanwhile the last known
+        // verdict stays up for a few attempts rather than the drives vanishing from the panel.
+        if (!_wmiGate.IsOpen(now)) return LastKnown();
         try
         {
-            return WmiQuery.Query("SELECT FriendlyName, MediaType, BusType, HealthStatus, Size FROM MSFT_PhysicalDisk",
+            _lastWindows = WmiQuery.Query("SELECT FriendlyName, MediaType, BusType, HealthStatus, Size FROM MSFT_PhysicalDisk",
                     o => (name: o["FriendlyName"]?.ToString()?.Trim() ?? "Disk",
                           media: Convert.ToInt32(o["MediaType"] ?? 0),
                           bus: Convert.ToInt32(o["BusType"] ?? 0),
@@ -83,12 +86,16 @@ internal sealed class DriveHealthMonitor(HardwareSensors sensors)
                 })
                 .OrderBy(d => d.IsRemovable).ThenBy(d => d.Name)
                 .ToList();
+            _wmiGate.Succeeded();
+            return _lastWindows;
         }
         catch (Exception ex)
         {
-            _wmiUnavailable = true;
+            _wmiGate.Failed(now);
             SessionLog.Write("DRIVE_HEALTH_WMI", ex);
-            return [];
+            return LastKnown();
         }
     }
+
+    private List<PhysicalDiskInfo> LastKnown() => _wmiGate.Failures <= RetryGate.ShortRetries ? [.. _lastWindows] : [];
 }

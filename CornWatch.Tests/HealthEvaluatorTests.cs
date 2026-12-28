@@ -91,6 +91,15 @@ public class HealthEvaluatorTests
         Assert.Empty(snap.Alerts);
     }
 
+    [Theory]
+    [InlineData(512f, 0)]   // integrated graphics: a full 512 MB slice is normal
+    [InlineData(8192f, 1)]
+    public void FullVramOnlyCountsOnCardsWithTheirOwnMemory(float totalMb, int expectedAlerts)
+    {
+        var snap = Evaluated(s => s.Gpus = [new GpuInfo { Name = "GPU", VramTotalMb = totalMb, VramUsedMb = totalMb, VramUsagePercent = 100f }]);
+        Assert.Equal(expectedAlerts, snap.Alerts.Count);
+    }
+
     [Fact]
     public void EachGpuIsCheckedAndNamedWhenThereAreSeveral()
     {

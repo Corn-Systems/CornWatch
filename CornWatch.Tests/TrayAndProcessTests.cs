@@ -34,6 +34,7 @@ public class TrayAndProcessTests
     [InlineData("csrss", true)]
     [InlineData("LSASS", true)]
     [InlineData("CornWatch", true)]
+    [InlineData("msedgewebview2", true)] // the dashboard itself
     [InlineData("chrome", false)]
     public void SystemProcessesAreProtected(string name, bool expected) =>
         Assert.Equal(expected, ProcessActions.IsProtected(name));

@@ -8,9 +8,10 @@
     /* Corn Systems palette — keep in sync with Theme.cs and the JS COLORS table below. */
     --bg:#080812; --bg2:#13122a; --bg3:#1a1835;
     --border:#2a2850; --border2:#3d3a70;
-    --accent:#f5c842; --accent-hover:#ffd75a; --sky:#7c3aed;
+    --accent:#f5c842; --accent-hover:#ffd75a; --sky:#7c3aed; --sky-text:#a78bfa;
     --green:#22c55e; --amber:#fbbf24; --red:#ef4444;
-    --text:#f0eefc; --dim:#a09dc0; --muted:#6a679b;
+    --text:#f0eefc; --dim:#a09dc0; --muted:#8a87b8;
+    /* Contrast: text colours are at least 4.5:1 on --bg3. --sky is for fills only; text and lines use --sky-text. */
     --font:'Courier New','Consolas',monospace;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -45,7 +46,7 @@
     background:var(--bg); padding:16px 18px;
     display:flex; flex-direction:column; gap:10px; overflow:hidden; position:relative;
   }
-  .card-label { font-size:10px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .card-label { font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
   .card-sub { font-size:11px; color:var(--muted); }
 
   /* ── Gauge ring ── */
@@ -61,7 +62,7 @@
   #cpu-heatmap { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; align-content:start; }
   #cpu-heatmap.dense { grid-template-columns:repeat(6,1fr); gap:3px; }
   .scroll-col { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--bg3) transparent; }
-  .core-cell { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--dim); transition:background .4s; }
+  .core-cell { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--dim); transition:background .4s; }
 
   /* ── Disk bars ── */
   .disk-row { display:flex; flex-direction:column; gap:3px; }
@@ -71,11 +72,11 @@
 
   /* ── GPU card ── */
   .gpu-stat-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; }
-  .gpu-stat-label { color:var(--muted); font-size:10px; letter-spacing:.06em; }
+  .gpu-stat-label { color:var(--muted); font-size:11px; letter-spacing:.06em; }
   .gpu-stat-val { font-weight:bold; transition:color .4s; }
   .gpu-bar-wrap { height:4px; background:var(--bg3); border-radius:2px; overflow:hidden; margin-top:2px; }
   .gpu-bar { height:100%; border-radius:2px; transition:width .6s ease, background .4s; }
-  .gpu-name { font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gpu-name { font-size:11px; flex-shrink:0; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
   .ctrl-btn {
     flex:1; background:var(--bg3); border:1px solid var(--border2);
@@ -93,7 +94,7 @@
   .alert-item { padding:8px 10px; border-radius:6px; border-left:3px solid var(--green); background:var(--bg3); font-size:11px; line-height:1.5; }
   .alert-item.warning { border-color:var(--amber); }
   .alert-item.critical { border-color:var(--red); background:rgba(239,68,68,.10); }
-  .alert-cat { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .alert-cat { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
   .no-alerts { font-size:12px; color:var(--green); opacity:.8; text-align:center; margin-top:20px; }
 
   /* ── Sparkline ── */
@@ -102,6 +103,10 @@
 
   /* ── Process / bottom row ── */
   #proc-card { grid-column:1/4; }
+  #bottom-row { display:grid; flex:1; min-height:0; gap:24px; grid-template-rows:minmax(0,1fr);
+                grid-template-columns:170px minmax(140px,1fr) minmax(190px,1fr) minmax(250px,1.2fr); }
+  #bottom-row > div { min-width:0; min-height:0; }
+  #procs-col { overflow:hidden; display:flex; flex-direction:column; }
   .proc-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed; }
   .proc-table th { color:var(--muted); text-align:left; padding:0 8px 4px 0; font-weight:normal; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
   .proc-table td { padding:3px 8px 3px 0; border-top:1px solid var(--border); }
@@ -119,17 +124,17 @@
   .ctx-menu button:hover { background:var(--bg3); color:var(--accent); }
   .ctx-menu button.danger { color:var(--red); }
   .ctx-menu button.danger.confirm { background:rgba(239,68,68,.15); }
-  .ctx-title { font-size:10px; color:var(--muted); padding:6px 10px 4px; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ctx-title { font-size:11px; color:var(--muted); padding:6px 10px 4px; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ctx-sep { height:1px; background:var(--border); margin:3px 6px; }
-  .ctx-msg { font-size:10px; line-height:1.5; color:var(--amber); padding:4px 10px 6px; }
+  .ctx-msg { font-size:11px; line-height:1.5; color:var(--amber); padding:4px 10px 6px; }
   .ctx-msg:empty { display:none; }
 
   /* ── Drive health ── */
   .drive-row { display:flex; flex-direction:column; gap:1px; font-size:11px; }
   .drive-head { display:flex; justify-content:space-between; gap:8px; }
   .drive-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .drive-meta { font-size:9px; color:var(--muted); }
-  .kind-badge { font-size:8px; letter-spacing:.08em; color:var(--dim); border:1px solid var(--border2); border-radius:3px; padding:0 3px; margin-right:4px; }
+  .drive-meta { font-size:10px; color:var(--muted); }
+  .kind-badge { font-size:10px; letter-spacing:.08em; color:var(--dim); border:1px solid var(--border2); border-radius:3px; padding:0 3px; margin-right:4px; }
 
   /* ── Battery ── */
   #battery-wrap { border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:5px; }
@@ -151,7 +156,7 @@
   .set-row input[type=number] { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
   .set-row input[type=checkbox] { justify-self:end; width:15px; height:15px; accent-color:var(--accent); }
   .set-row select { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
-  .set-head { color:var(--muted); font-size:9px; letter-spacing:.1em; text-transform:uppercase; }
+  .set-head { color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
   #settings-error { color:var(--red); font-size:11px; min-height:14px; }
 
   /* ── GPU selector (only shown with more than one GPU) ── */
@@ -159,6 +164,23 @@
   #gpu-tabs.multi { display:flex; }
   .gpu-tab { flex:1; min-width:0; background:var(--bg3); border:1px solid var(--border); color:var(--muted); border-radius:6px; padding:4px 6px; font-family:inherit; font-size:10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .gpu-tab.active { border-color:var(--accent); color:var(--accent); }
+
+  /* ── Small windows (the minimum is 960×640) ── */
+  /* Too narrow for four columns: the network chart moves under the CPU cores. */
+  @media (max-width:1180px) {
+    #bottom-row { gap:8px 18px; grid-template-rows:minmax(0,1fr) auto;
+                  grid-template-columns:180px minmax(0,1fr) minmax(240px,1.25fr);
+                  grid-template-areas:"cores disk procs" "net disk procs"; }
+    #cores-col { grid-area:cores; }
+    #net-col   { grid-area:net; }
+    #disk-col  { grid-area:disk; }
+    #procs-col { grid-area:procs; }
+    #cpu-heatmap, #cpu-heatmap.dense { grid-template-columns:repeat(8,1fr); gap:3px; }
+    #net-canvas { height:44px !important; }
+  }
+  @media (max-height:700px) {
+    .card { padding:11px 14px; gap:7px; }
+  }
 </style>
 </head>
 <body>
@@ -305,21 +327,21 @@
 
     <!-- Bottom row: cores + net + disk + processes -->
     <div class="card" id="proc-card" style="gap:8px">
-      <div style="display:flex;gap:24px;flex:1;overflow:hidden">
+      <div id="bottom-row">
 
-        <div class="scroll-col" style="width:170px;flex-shrink:0">
+        <div class="scroll-col" id="cores-col">
           <span class="card-label">CPU Cores</span>
           <div id="cpu-heatmap" style="margin-top:8px"></div>
         </div>
 
-        <div style="flex:1;overflow:hidden">
+        <div id="net-col" style="overflow:hidden">
           <span class="card-label">Network</span>
-          <div style="font-size:9px;color:var(--muted);margin:4px 0"><span style="color:var(--sky)">▲</span> <span id="net-up">0</span> Mbps &nbsp; <span style="color:var(--accent)">▼</span> <span id="net-down">0</span> Mbps</div>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0"><span style="color:var(--sky-text)">▲</span> <span id="net-up">0</span> Mbps &nbsp; <span style="color:var(--accent)">▼</span> <span id="net-down">0</span> Mbps</div>
           <canvas id="net-canvas" style="display:block;width:100%;height:60px"></canvas>
           <div class="card-sub" id="net-adapter" style="margin-top:4px">—</div>
         </div>
 
-        <div class="scroll-col" style="min-width:190px;padding-right:4px">
+        <div class="scroll-col" id="disk-col" style="padding-right:4px">
           <span class="card-label">Disk I/O &amp; Space</span>
           <div style="font-size:11px;color:var(--muted);margin-top:6px">
             R: <span id="disk-read">0</span> MB/s &nbsp; W: <span id="disk-write">0</span> MB/s
@@ -331,7 +353,7 @@
           </div>
         </div>
 
-        <div style="flex:1.2;min-width:250px;overflow:hidden;display:flex;flex-direction:column">
+        <div id="procs-col">
           <span class="card-label">Top Processes</span>
           <div style="flex:1;overflow-y:auto;margin-top:6px">
             <table class="proc-table">
@@ -391,12 +413,13 @@ function esc(str) {
 }
 
 // ── Colour helpers ───────────────────────────────────────────────────────────
-const COLORS = { green:'#22c55e', amber:'#fbbf24', red:'#ef4444', accent:'#f5c842', sky:'#7c3aed', bg:'#080812' };
-// Drive temperatures only: there is no drive threshold in Settings.
-function tempColor(v) {
-  if (v > 90) return COLORS.red;
-  if (v > 75) return COLORS.amber;
-  return COLORS.green;
+const COLORS = { green:'#22c55e', amber:'#fbbf24', red:'#ef4444', accent:'#f5c842', sky:'#7c3aed', skyText:'#a78bfa', bg:'#080812' };
+// Drive temperatures [warm, hot] by drive kind: there is no drive threshold in Settings.
+// Hard drives are rated to about 60 °C; NVMe drives run hotter and throttle around 80 °C.
+const DRIVE_TEMPS = { HDD:[50, 60], SSD:[60, 70], NVMe:[70, 80] };
+function driveTempColor(v, kind) {
+  const [warm, hot] = DRIVE_TEMPS[kind] || DRIVE_TEMPS.SSD;
+  return levelColor(v, warm, hot);
 }
 // Alert thresholds from Settings, so a value is coloured by the same rule that raises its alert
 // (red above critical, amber above warning). Defaults match AppSettings until GetSettings answers.
@@ -444,6 +467,9 @@ function fmtUptime(s) {
   return d > 0 ? `up ${d}d ${h}h` : h > 0 ? `up ${h}h ${m}m` : `up ${m}m`;
 }
 
+// Dark digits once the gold (or red) behind them is bright.
+const coreTextColor = v => v > 50 ? COLORS.bg : 'var(--dim)';
+
 function setRing(id, pct, color) {
   const el = document.getElementById(id);
   el.style.strokeDashoffset = 238.76 - (pct / 100) * 238.76;
@@ -452,9 +478,9 @@ function setRing(id, pct, color) {
 
 function renderSparkline(svgId, data, color) {
   const svg = document.getElementById(svgId);
-  const W = 200, H = 28, max = Math.max(...data, 1);
-  const pts = data.map((v,i) =>
-    `${(i/(data.length-1)*W).toFixed(1)},${(H-(v/max*H)).toFixed(1)}`).join(' ');
+  // Always 0–100 %, so the line's height means the same as the gauge above it.
+  const W = 200, H = 28, y = v => H - 1 - Math.max(0, Math.min(100, v)) / 100 * (H - 2);
+  const pts = data.map((v,i) => `${(i/(data.length-1)*W).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   // Safe: pts contains only numbers and spaces — no user strings.
   svg.innerHTML = `<polyline class="spark-path" points="${pts}" stroke="${color}" opacity=".6"/>`;
 }
@@ -478,11 +504,14 @@ function drawNetChart() {
     netCtx.strokeStyle = color; netCtx.lineWidth = 1.5; netCtx.stroke();
   }
   netCtx.clearRect(0,0,W,H);
-  line(netDown, COLORS.accent); line(netUp, COLORS.sky);
+  line(netDown, COLORS.accent); line(netUp, COLORS.skyText);
 }
 
 // ── GPU card ─────────────────────────────────────────────────────────────────
 // With several GPUs the card shows one at a time; the choice is remembered.
+// Below this it is integrated graphics, whose small memory is normally full: no alert, no colour.
+// Same value as HealthEvaluator.VramAlertMinMb.
+const VRAM_ALERT_MIN_MB = 1024;
 let lastGpus = [];
 let selectedGpu = 0;
 try { selectedGpu = Number(localStorage.getItem('selectedGpu')) || 0; } catch(e) {}
@@ -520,7 +549,7 @@ function renderGpu() {
   set('gpu-name', gpu.name || 'Unknown GPU');
   const gpuPct = Math.round(gpu.usagePercent);
   set('gpu-pct', gpuPct + '%');
-  document.getElementById('gpu-pct').style.color = COLORS.sky;
+  document.getElementById('gpu-pct').style.color = COLORS.skyText;
   setRing('gpu-ring', gpuPct, COLORS.sky);
 
   // Sensors are null when the vendor API doesn't expose them — show N/A rather than zero.
@@ -536,7 +565,8 @@ function renderGpu() {
   set('gpu-vram', gpu.vramTotalMb > 0 ? `${(gpu.vramUsedMb/1024).toFixed(1)} / ${(gpu.vramTotalMb/1024).toFixed(1)} GB` : '—');
   const bar = document.getElementById('gpu-vram-bar');
   bar.style.width = vramPct + '%';
-  bar.style.background = gpu.vramUsagePercent > TH.gpuVramWarnPercent ? vramColor(gpu.vramUsagePercent) : COLORS.sky;
+  bar.style.background = gpu.vramTotalMb >= VRAM_ALERT_MIN_MB && gpu.vramUsagePercent > TH.gpuVramWarnPercent
+    ? vramColor(gpu.vramUsagePercent) : COLORS.sky;
 }
 
 // ── Main snapshot handler ────────────────────────────────────────────────────
@@ -562,12 +592,14 @@ window.cornWatch = {
     cpuHist.push(cpuPct); cpuHist.shift();
     renderSparkline('cpu-spark', cpuHist, cpuColor(snap.cpuTotalUsage));
 
-    // CPU temp — the ACPI thermal zone is only readable when elevated.
+    // CPU temp — only readable when elevated, and then only if a driver or the firmware reports it.
     const tempEl = document.getElementById('cpu-temp');
     if (!snap.cpuTempAvailable) {
-      tempEl.textContent = 'Temp: N/A — run as admin';
+      tempEl.textContent = snap.isElevated ? 'Temp: N/A — no sensor reading' : 'Temp: N/A — run as admin';
+      tempEl.title = snap.isElevated ? 'CornWatch is running as administrator, but this PC reported no CPU temperature. Installing the PawnIO driver (pawnio.eu) usually fixes that.' : '';
       tempEl.style.color = 'var(--muted)';
     } else if (snap.cpuTemperature > 0) {
+      tempEl.title = '';
       tempEl.textContent = `Temp: ${snap.cpuTemperature.toFixed(0)}°C`;
       tempEl.style.color = cpuTempColor(snap.cpuTemperature);
     } else {
@@ -611,7 +643,7 @@ window.cornWatch = {
         <div class="disk-row">
           <div class="disk-header">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.driveLetter)} ${esc(d.label || '')}</span>
-            <span style="white-space:nowrap"><span style="font-size:9px;color:var(--muted)">${freeGb} GB free</span> <span style="color:${color}">${pct}%</span></span>
+            <span style="white-space:nowrap"><span style="font-size:10px;color:var(--muted)">${freeGb} GB free</span> <span style="color:${color}">${pct}%</span></span>
           </div>
           <div class="disk-bar-wrap">
             <div class="disk-bar" style="width:${pct}%;background:${color}"></div>
@@ -619,7 +651,7 @@ window.cornWatch = {
         </div>`;
     }).join('');
 
-    renderDriveHealth(snap.physicalDisks || []);
+    renderDriveHealth(snap.physicalDisks || [], snap.isElevated);
     renderBattery(snap.battery);
 
     // CPU core heatmap
@@ -633,7 +665,7 @@ window.cornWatch = {
     }
     cores.forEach((v,i) => {
       const cell = document.getElementById(`core-${i}`);
-      if (cell) cell.style.background = coreColor(v);
+      if (cell) { cell.style.background = coreColor(v); cell.style.color = coreTextColor(v); }
     });
 
     // Processes
@@ -664,7 +696,7 @@ function fmtSize(bytes) {
   const tb = bytes / 1e12;
   return tb >= 1 ? `${tb.toFixed(tb >= 10 ? 0 : 1)} TB` : `${Math.round(bytes / 1e9)} GB`;
 }
-function renderDriveHealth(drives) {
+function renderDriveHealth(drives, isElevated) {
   const wrap = document.getElementById('drive-health-wrap');
   wrap.hidden = drives.length === 0;
   if (!drives.length) return;
@@ -672,7 +704,7 @@ function renderDriveHealth(drives) {
   document.getElementById('drive-health').innerHTML = drives.map(d => {
     const [label, color] = HEALTH[String(d.health).toLowerCase()] || HEALTH.unknown;
     const meta = [fmtSize(d.sizeBytes)];
-    if (d.temperatureCelsius != null) meta.push(`<span style="color:${tempColor(d.temperatureCelsius)}">${d.temperatureCelsius.toFixed(0)}°C</span>`);
+    if (d.temperatureCelsius != null) meta.push(`<span style="color:${driveTempColor(d.temperatureCelsius, d.kind)}">${d.temperatureCelsius.toFixed(0)}°C</span>`);
     if (d.wearPercent != null) meta.push(`<span style="color:${d.wearPercent >= 90 ? COLORS.red : d.wearPercent >= 70 ? COLORS.amber : 'inherit'}">${d.wearPercent.toFixed(0)}% worn</span>`);
     if (d.isRemovable) meta.push('removable');
     return `<div class="drive-row">
@@ -682,7 +714,7 @@ function renderDriveHealth(drives) {
         </div>
         <div class="drive-meta">${meta.filter(Boolean).join(' · ')}</div>
       </div>`;
-  }).join('') + (drives.some(d => d.wearPercent != null) ? '' :
+  }).join('') + (isElevated || drives.some(d => d.wearPercent != null) ? '' :
       '<div class="drive-meta">Wear &amp; temperature: run CornWatch as admin</div>');
 }
 
@@ -724,14 +756,14 @@ const procMenu = document.getElementById('proc-menu');
 function closeProcMenu() { procMenu.hidden = true; procMenu.innerHTML = ''; }
 
 async function openProcMenu(p, x, y) {
-  let isProtected = false;
-  try { isProtected = await host().IsProcessProtected(p.name); } catch(e) { /* outside CornWatch */ }
+  let protection = '';
+  try { protection = await host().GetProcessProtection(p.name); } catch(e) { /* outside CornWatch */ }
   const many = p.instanceCount > 1;
   // Safe: the name goes through esc(); data-act values are constants.
   procMenu.innerHTML = `
     <div class="ctx-title" title="${esc(p.name)}">${esc(p.name)} · PID ${Number(p.pid)}${many ? ` · ${Number(p.instanceCount)} running` : ''}</div>
     <div class="ctx-sep"></div>
-    ${isProtected ? '<div class="ctx-msg" style="color:var(--muted)">Windows system process — CornWatch won\'t end it.</div>' : `
+    ${protection ? `<div class="ctx-msg" style="color:var(--muted)">${esc(protection)}</div>` : `
       ${many ? `<button class="danger" data-act="killall">End all ${Number(p.instanceCount)}</button>`
              : '<button class="danger" data-act="kill">End process</button>'}
       <div class="ctx-sep"></div>`}
@@ -763,14 +795,21 @@ async function openProcMenu(p, x, y) {
   }));
 }
 
+// The rows re-sort on every update, so remember which process was under the pointer when it went down.
+let pressedProc = null;
+document.getElementById('proc-tbody').addEventListener('pointerdown', e => {
+  const row = e.target.closest('tr[data-i]');
+  pressedProc = row ? lastProcs[Number(row.dataset.i)] : null;
+});
 document.getElementById('proc-tbody').addEventListener('click', onProcRow);
 document.getElementById('proc-tbody').addEventListener('contextmenu', onProcRow);
 function onProcRow(e) {
   const row = e.target.closest('tr[data-i]');
   if (!row) return;
   e.preventDefault();
-  const p = lastProcs[Number(row.dataset.i)];
-  if (p) openProcMenu({ ...p }, e.clientX, e.clientY); // a copy: the table re-renders every tick
+  const p = pressedProc || lastProcs[Number(row.dataset.i)];
+  pressedProc = null;
+  if (p) openProcMenu({ ...p }, e.clientX, e.clientY);
 }
 document.addEventListener('mousedown', e => { if (!procMenu.hidden && !procMenu.contains(e.target)) closeProcMenu(); });
 window.addEventListener('blur', closeProcMenu);
@@ -816,20 +855,26 @@ function renderHistory(entries) {
   const W = 240, H = 44, DAY = 86400000, now = Date.now();
   const x = t => Math.max(0, W - (now - t) / DAY * W);
   const y = v => H - 2 - (Math.max(0, Math.min(100, v)) / 100) * (H - 4);
-  // Break the line where the app wasn't running, instead of drawing across the gap.
-  const segments = []; let prev = null;
+  // Break the line where the app wasn't running, instead of drawing across the gap, and start a
+  // new piece where the colour changes, so one bad minute doesn't paint the whole day red.
+  // The line into and out of a dip takes the dip's colour.
+  const segments = []; let prev = null, prevScore = 0;
   for (const e of entries) {
-    const t = new Date(e.timestamp).getTime();
-    if (prev === null || t - prev > 150000) segments.push([]);
-    segments[segments.length - 1].push(`${x(t).toFixed(1)},${y(e.score).toFixed(1)}`);
-    prev = t;
+    const t = new Date(e.timestamp).getTime(), color = scoreColor(e.score);
+    const pt = `${x(t).toFixed(1)},${y(e.score).toFixed(1)}`;
+    const last = segments[segments.length - 1];
+    if (prev === null || t - prev > 150000) segments.push({ color, pts:[pt] });
+    else if (last.color === color) last.pts.push(pt);
+    else if (e.score < prevScore) segments.push({ color, pts:[last.pts[last.pts.length - 1], pt] });
+    else { last.pts.push(pt); segments.push({ color, pts:[pt] }); }
+    prev = t; prevScore = e.score;
   }
   const scores = entries.map(e => e.score);
   const min = Math.min(...scores), avg = scores.reduce((a,b) => a + b, 0) / scores.length;
   // Safe: only numbers are interpolated.
-  svg.innerHTML = segments.map(pts => pts.length > 1
-    ? `<polyline class="spark-path" points="${pts.join(' ')}" stroke="${scoreColor(min)}"/>`
-    : `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="1" fill="${scoreColor(min)}"/>`).join('');
+  svg.innerHTML = segments.map(({ color, pts }) => pts.length > 1
+    ? `<polyline class="spark-path" points="${pts.join(' ')}" stroke="${color}"/>`
+    : `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="1" fill="${color}"/>`).join('');
   const mins = entries.length, span = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
   caption.textContent = `avg ${avg.toFixed(0)} · low ${min} · ${span} recorded`;
 }
@@ -851,7 +896,7 @@ const THRESHOLDS = [
 const TOGGLES = [
   ['Notify on critical alerts',  'notifyOnCritical'],
   ['Start minimized to tray',    'startMinimized'],
-  ['Check for updates on start', 'checkForUpdates'],
+  ['Check for updates daily',    'checkForUpdates'],
 ];
 const OVERLAY_CORNERS = [['TopLeft','Top left'], ['TopRight','Top right'], ['BottomLeft','Bottom left'], ['BottomRight','Bottom right']];
 let loadedSettings = null;
@@ -895,7 +940,8 @@ function closeSettings() { document.getElementById('settings-overlay').classList
 
 async function saveSettings() {
   const err = document.getElementById('settings-error');
-  const read = k => Number(document.getElementById('set-' + k).value);
+  // A blank (or half-typed) number box reads as NaN, not 0, so the checks below reject it.
+  const read = k => { const v = document.getElementById('set-' + k).value.trim(); return v === '' ? NaN : Number(v); };
   // What the dialog holds now; validated before anything is sent.
   const edited = {};
   edited.pollIntervalMs = Math.round(read('pollIntervalMs'));
@@ -929,21 +975,28 @@ function updateProcessTable(procs) {
   if (!tbody) return;
   if (!procs?.length) return; // keep "Sampling..." row until first data
   lastProcs = procs;
-  // esc() on process name — fully user-controlled string.
-  tbody.innerHTML = procs.map((p, i) => {
-    const mb   = (p.ramBytes / 1048576).toFixed(0);
-    const cpu  = Math.min(100, p.cpuPercent || 0);
-    const name = p.instanceCount > 1 ? `${esc(p.name)} (${p.instanceCount})` : esc(p.name);
-    const barW = Math.max(2, Math.round(cpu * 0.4));
-    return `<tr data-i="${i}">
-      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="PID ${p.pid} — click for actions">${name}</td>
-      <td style="white-space:nowrap">
-        <span class="proc-bar" style="width:${barW}px;background:${cpuColor(cpu)}"></span>
-        <span style="color:${cpuColor(cpu)}"> ${cpu.toFixed(1)}%</span>
-      </td>
-      <td style="color:var(--dim);white-space:nowrap">${mb} MB</td>
-    </tr>`;
-  }).join('');
+  // Rows are kept and updated in place. Replacing them every tick dropped any click whose press
+  // and release fell on either side of an update.
+  if (tbody.querySelectorAll('tr[data-i]').length !== procs.length) {
+    // Safe: only the row number is interpolated.
+    tbody.innerHTML = procs.map((_, i) => `<tr data-i="${i}">
+      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>
+      <td style="white-space:nowrap"><span class="proc-bar"></span> <span></span></td>
+      <td style="color:var(--dim);white-space:nowrap"></td>
+    </tr>`).join('');
+  }
+  procs.forEach((p, i) => {
+    const [nameCell, cpuCell, memCell] = tbody.rows[i].cells;
+    const [bar, pct] = cpuCell.children;
+    const cpu = Math.min(100, p.cpuPercent || 0), color = cpuColor(cpu);
+    // Safe: textContent / title, never innerHTML, for the process name.
+    nameCell.textContent = p.instanceCount > 1 ? `${p.name} (${p.instanceCount})` : p.name;
+    nameCell.title = `${p.name} · PID ${p.pid} — click for actions`;
+    bar.style.width = Math.max(2, Math.round(cpu * 0.4)) + 'px';
+    bar.style.background = pct.style.color = color;
+    pct.textContent = cpu.toFixed(1) + '%';
+    memCell.textContent = (p.ramBytes / 1048576).toFixed(0) + ' MB';
+  });
 }
 
 async function showSensorDump() {

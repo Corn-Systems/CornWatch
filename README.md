@@ -5,6 +5,20 @@
 A companion utility to [Win11 Optimizer](https://github.com/Corn-Systems/win11op).
 Real-time system health monitoring with a Corn Systems-themed WebView2 dashboard.
 
+![CornWatch dashboard, shown with sample data](docs/dashboard.png)
+
+---
+
+## Download
+
+Get the latest version from [Releases](https://github.com/Corn-Systems/CornWatch/releases/latest):
+
+- **Installer:** `CornWatch-Setup-<version>.exe` installs to Program Files with Start Menu and Desktop shortcuts.
+- **Portable:** `CornWatch-Portable.exe` runs from any folder, with nothing to install.
+
+Needs 64-bit Windows 10 (1809 or later) or Windows 11. The WebView2 Runtime it uses comes with
+Windows 11 and most Windows 10 PCs; if it's missing, CornWatch shows where to get it.
+
 ---
 
 ## Features
@@ -28,7 +42,7 @@ Real-time system health monitoring with a Corn Systems-themed WebView2 dashboard
 | **Overlay**          | Always-on-top, click-through CPU/GPU/RAM/battery readout for gaming (Ctrl+Alt+O) |
 | **Notifications**    | Tray balloon when a new critical alert appears            |
 | **Settings Panel**   | Poll interval, alert thresholds and toggles, in the UI    |
-| **Update Check**     | Background check against GitHub Releases on startup       |
+| **Update Check**     | Daily background check against GitHub Releases            |
 
 While minimized to the tray, polling automatically slows to 5s to stay out
 of the way (unless the overlay is showing); it returns to the configured interval
@@ -51,6 +65,7 @@ CornWatch/
 ├── SessionLog.cs                Persistent daily log
 ├── UpdateChecker.cs             GitHub Releases version check
 ├── Theme.cs                     Corn Systems colours for the WinForms shell
+├── DarkTitleBar.cs              Shared Corn Systems dark title bar helper
 ├── Dpi.cs                       Shared Corn Systems PerMonitorV2 DPI helper
 ├── app.manifest                 PerMonitorV2 DPI awareness, Common Controls v6
 ├── HealthHistory.cs             Rolling 24-hour health score history (per minute)
@@ -58,6 +73,8 @@ CornWatch/
 │   ├── SystemMonitor.cs         Background polling engine (builds each snapshot)
 │   ├── HealthEvaluator.cs       Health score + alerts from one table of checks
 │   ├── SustainTracker.cs        How long each usage check has been over its threshold
+│   ├── AlertNotifier.cs         Which critical alerts get a tray balloon, and when
+│   ├── RetryGate.cs             Spaces out retries of a sensor source that failed
 │   ├── GpuMonitor.cs            Per-GPU load, VRAM and sensors
 │   ├── HardwareSensors.cs       LibreHardwareMonitor wrapper (GPU/CPU/drive/battery sensors)
 │   ├── DriveHealthMonitor.cs    Physical drive health, wear and temperature
@@ -117,7 +134,7 @@ System APIs (PerformanceCounter + Win32 + WMI + DXGI)
 
 ---
 
-## Getting Started
+## Building from Source
 
 ```
 # Prerequisites: .NET 10 SDK, Windows 10/11, WebView2 Runtime
@@ -172,6 +189,7 @@ opens `CornWatch\release\` with:
 - `CornWatch-Portable.exe`
 - `CornWatch-Setup-<version>.exe`
 - `SHA256SUMS.txt`
+- `THIRD-PARTY-NOTICES.txt` (attach it to the release too)
 
 Set `SKIP_TESTS=1` to skip the tests. Set `SIGN_CERT_SHA1` (a certificate
 thumbprint) or `SIGN_PFX` + `SIGN_PFX_PASSWORD` first to sign the exes, the
@@ -216,4 +234,5 @@ icon are embedded, so it runs on its own from any folder.
 ## Credits
 
 Built by Corn Systems with development assistance from Claude by Anthropic.
-Licensed under MIT.
+Licensed under MIT. Bundled components and their licenses are listed in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

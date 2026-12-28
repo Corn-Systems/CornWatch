@@ -20,7 +20,7 @@ internal static class Theme
 
     public static readonly Color TextPri = Color.FromArgb(240, 238, 252);    // #f0eefc
     public static readonly Color TextDim = Color.FromArgb(160, 157, 192);    // #a09dc0
-    public static readonly Color TextSec = Color.FromArgb(106, 103, 155);    // #6a679b
+    public static readonly Color TextSec = Color.FromArgb(138, 135, 184);    // #8a87b8 (5:1 on Surface2)
 
     // Same rule as levelColor() in Dashboard.html and as HealthEvaluator: red above the critical
     // threshold, amber above the warning one, so a colour always agrees with the alert list.
