@@ -15,10 +15,6 @@ public class MainForm : Form
     private const int BalloonMaxChars = 250;             // Shell limit is 255 including the terminator
     private const float FallbackFontPx = 40f / 3f;       // 10 pt at 96 DPI, scaled by hand (AutoScaleMode.None)
     private static readonly TimeSpan _alertCooldown = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan _updateCheckEvery = TimeSpan.FromHours(24);
-    // The dashboard is restarted if its WebView2 process stops, but not over and over.
-    private const int MaxDashboardRestarts = 3;
-    private static readonly TimeSpan _restartWindow = TimeSpan.FromMinutes(5);
     // 96-DPI ("logical") pixels; scaled with Dpi.S() for the monitor the window is on.
     private static readonly Size _minLogicalSize = new(960, 640);
 
@@ -36,12 +32,13 @@ public class MainForm : Form
     private TrayStatusIcon.Level _trayLevel = TrayStatusIcon.Level.Ok;
     private bool _closing;
 
-    private readonly AlertNotifier _notifier = new(_alertCooldown); // only touched on the poll thread
+    // Critical-alert notification state; only touched on the poll thread.
+    private readonly Dictionary<string, DateTime> _alertNotifiedUtc = [];
+    private HashSet<string> _activeCritical = [];
 
     private WebView2? _webView;
     private Label? _fallbackLabel;
     private Action? _balloonAction;
-    private readonly List<DateTime> _dashboardRestartsUtc = [];
     private FormWindowState _restoreState = FormWindowState.Normal;
     private volatile bool _webViewReady, _inTray; // read on the poll thread
     private bool _startHidden, _trayHintShown, _webViewStarted;
@@ -57,7 +54,7 @@ public class MainForm : Form
         Text = "🌽 CornWatch — System Health Dashboard";
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Theme.Bg;
-        DarkTitleBar.Apply(this, Theme.Surface, Theme.TextPri, Theme.Border);
+        DarkTitleBar.Apply(this, Theme.Dusk, Theme.TextPri, Theme.DuskLine);
         ApplyWindowSize();
         if (_settings.WindowState == "Maximized") WindowState = _restoreState = FormWindowState.Maximized;
         DpiChanged += OnFormDpiChanged;
@@ -80,7 +77,7 @@ public class MainForm : Form
         if (!_overlayHotkey.IsRegistered) _overlayItem.ShortcutKeyDisplayString = null;
 
         _ = StartMonitorAsync(PollInterval);
-        _ = CheckForUpdatesAsync();
+        if (_settings.CheckForUpdates) _ = CheckForUpdateAsync();
     }
 
     // Polls slowly from the tray, unless the overlay is up and needs live numbers.
@@ -353,32 +350,17 @@ public class MainForm : Form
         _monitor?.SetPollInterval(PollInterval);
     }
 
-    // Shortly after launch, then once a day: CornWatch can sit in the tray for weeks. A check that
-    // couldn't complete (offline at sign-in) is retried within the hour, the setting is re-read
-    // each time, and each new version is announced once per session.
-    private async Task CheckForUpdatesAsync()
+    private async Task CheckForUpdateAsync()
     {
         var ct = _cts.Token;
-        DateTime? lastCheckUtc = null;
-        string? announced = null;
         try
         {
             await Task.Delay(3000, ct); // let the dashboard render first
-            while (true)
-            {
-                if (_settings.CheckForUpdates && (lastCheckUtc is null || DateTime.UtcNow - lastCheckUtc >= _updateCheckEvery)
-                    && await UpdateChecker.CheckAsync(ct) is { } info)
-                {
-                    lastCheckUtc = DateTime.UtcNow;
-                    if (info.IsNewer && info.LatestTag != announced)
-                    {
-                        announced = info.LatestTag;
-                        ShowBalloon("CornWatch update available", $"Version {info.LatestTag ?? "?"} is available — click to download.",
-                            ToolTipIcon.Info, () => Launch(info.ReleaseUrl ?? AppInfo.ReleasesUrl));
-                    }
-                }
-                await Task.Delay(TimeSpan.FromHours(1), ct);
-            }
+            var info = await UpdateChecker.CheckAsync(ct);
+            if (info?.IsNewer != true) return;
+
+            ShowBalloon("CornWatch update available", $"Version {info.LatestTag ?? "?"} is available — click to download.",
+                ToolTipIcon.Info, () => Launch(info.ReleaseUrl ?? AppInfo.ReleasesUrl));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { SessionLog.Write("UPDATE_CHECK", ex); }
@@ -428,7 +410,6 @@ public class MainForm : Form
                 e.Handled = true;
                 SessionLog.Write("[WEBVIEW2] blocked new window for " + e.Uri);
             };
-            core.ProcessFailed += (_, e) => OnDashboardProcessFailed(view, e.ProcessFailedKind);
             core.NavigationCompleted += (_, e) => _webViewReady = e.IsSuccess && IsDashboard(core.Source, dashboardPath);
             core.Navigate(new Uri(dashboardPath).AbsoluteUri);
             _webView = view;
@@ -437,22 +418,16 @@ public class MainForm : Form
         {
             SessionLog.Write("WEBVIEW2_INIT", ex);
             if (IsDisposed) return;
-            RemoveView(view);
-            ShowFallback(ex is WebView2RuntimeNotFoundException
-                ? "⚠  WebView2 Runtime is not installed.\n\n" +
-                  "Download it from:\nhttps://developer.microsoft.com/en-us/microsoft-edge/webview2/\n\n" +
-                  "Restart CornWatch after installing."
-                : "⚠  The dashboard could not be started.\n\n" + ex.Message +
-                  "\n\nDetails are in the log under %AppData%\\CornSystems\\CornWatch\\logs.");
-        }
-    }
-
-    private void ShowFallback(string text)
-    {
-        if (_fallbackLabel is null)
-        {
+            Controls.Remove(view);
+            view.Dispose();
             _fallbackLabel = new Label
             {
+                Text = ex is WebView2RuntimeNotFoundException
+                    ? "⚠  WebView2 Runtime is not installed.\n\n" +
+                      "Download it from:\nhttps://developer.microsoft.com/en-us/microsoft-edge/webview2/\n\n" +
+                      "Restart CornWatch after installing."
+                    : "⚠  The dashboard could not be started.\n\n" + ex.Message +
+                      "\n\nDetails are in the log under %AppData%\\CornSystems\\CornWatch\\logs.",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
                 ForeColor = Theme.Warning,
@@ -461,47 +436,6 @@ public class MainForm : Form
             SetFallbackFont(_fallbackLabel);
             Controls.Add(_fallbackLabel);
         }
-        _fallbackLabel.Text = text;
-    }
-
-    private void RemoveView(WebView2 view)
-    {
-        if (ReferenceEquals(_webView, view)) _webView = null;
-        Controls.Remove(view);
-        view.Dispose();
-    }
-
-    // WebView2 runs in separate processes that can crash or be ended (Task Manager). Without this
-    // the dashboard stayed blank until CornWatch was restarted. Called on the UI thread.
-    private void OnDashboardProcessFailed(WebView2 view, CoreWebView2ProcessFailedKind kind)
-    {
-        SessionLog.Write($"[WEBVIEW2] process failed: {kind}");
-        // The other kinds (GPU, utility, unresponsive) recover without help.
-        if (kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited)) return;
-        _webViewReady = false;
-        // Posted: the control must not be disposed from inside its own event.
-        Post(() => _ = RestartDashboardAsync(view));
-    }
-
-    private async Task RestartDashboardAsync(WebView2 failed)
-    {
-        // Both kinds can be reported for one crash; only the first finds the view still in place.
-        if (_closing || failed.IsDisposed) return;
-        try { RemoveView(failed); }
-        catch (Exception ex) { SessionLog.Write("WEBVIEW2_REMOVE", ex); }
-
-        var now = DateTime.UtcNow;
-        _dashboardRestartsUtc.RemoveAll(t => now - t > _restartWindow);
-        if (_dashboardRestartsUtc.Count >= MaxDashboardRestarts)
-        {
-            ShowFallback("⚠  The dashboard keeps stopping.\n\nExit CornWatch from its tray icon and start it again." +
-                         "\n\nDetails are in the log under %AppData%\\CornSystems\\CornWatch\\logs.");
-            return;
-        }
-        _dashboardRestartsUtc.Add(now);
-        try { await Task.Delay(500, _cts.Token); } // let the old processes release the profile folder
-        catch (OperationCanceledException) { return; }
-        await InitWebViewAsync();
     }
 
     // True for the extracted dashboard file itself (any #fragment or ?query ignored). Compared as
@@ -535,20 +469,22 @@ public class MainForm : Form
         if (!_webViewReady || _inTray) return;
 
         var script = $"window.cornWatch?.onSnapshot({SnapshotExporter.ToJson(snap)})";
-        Post(() =>
-        {
-            // Checked again: the dashboard's process may have stopped since this was queued.
-            if (_webViewReady) _ = _webView?.CoreWebView2?.ExecuteScriptAsync(script);
-        });
+        Post(() => _ = _webView?.CoreWebView2?.ExecuteScriptAsync(script));
     }
 
-    // Tray balloon for new critical alerts; AlertNotifier decides which are due.
+    // Tray balloon when a critical alert appears that wasn't active on the previous tick.
+    // The per-alert cooldown stops a value hovering around its threshold from nagging.
     private void NotifyNewCriticalAlerts(SystemSnapshot snap)
     {
-        var due = _notifier.Due(snap.Alerts, DateTime.UtcNow, _settings.NotifyOnCritical);
-        if (due.Count == 0) return;
+        var critical = snap.Alerts.Where(a => a.Severity == AlertSeverity.Critical).ToList();
+        var now = DateTime.UtcNow;
+        var fresh = critical.Where(a => !_activeCritical.Contains(a.Id)
+            && (!_alertNotifiedUtc.TryGetValue(a.Id, out var last) || now - last > _alertCooldown)).ToList();
+        _activeCritical = [.. critical.Select(a => a.Id)];
+        if (fresh.Count == 0 || !_settings.NotifyOnCritical) return;
 
-        var text = string.Join("\n", due.Select(a => a.Message));
+        foreach (var alert in fresh) _alertNotifiedUtc[alert.Id] = now;
+        var text = string.Join("\n", fresh.Select(a => a.Message));
         Post(() =>
         {
             if (ContainsFocus) return; // already looking at the dashboard
