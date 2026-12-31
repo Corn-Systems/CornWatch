@@ -182,8 +182,8 @@ The first launch shows the [Corn Systems privacy policy](Corn_Systems_privacy_po
 be accepted to use the app, and asks about the update check and Discord. When the policy changes, update
 the text in `Core/PrivacyPolicy.cs`, raise its `version` by one and replace the PDF: everyone is asked again.
 
-Discord Rich Presence needs an Application ID in `Core/DiscordPresence.cs` (`clientId`), from an application
-named CornWatch at <https://discord.com/developers/applications>. Until one is set, nothing is sent.
+Discord Rich Presence uses the Application ID in `Core/DiscordPresence.cs` (`clientId`). The name Discord shows is
+the application's name at <https://discord.com/developers/applications>.
 
 Health score history (last 24 hours, one averaged entry per minute) is stored
 alongside settings in `history.json` and persists across restarts.

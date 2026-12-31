@@ -3,7 +3,7 @@
 All notable changes to CornWatch are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.0.1] — Unreleased
+## [1.1.0] — 2026-12-30
 
 ### Added
 
@@ -24,7 +24,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The 24-hour health line is coloured piece by piece.** One bad minute used to turn the whole day red.
 - Drive temperatures are coloured by drive type: hard drives turn amber above 50 °C and red above 60 °C, SATA SSDs above 60 / 70 °C, NVMe above 70 / 80 °C. A drive that reports no temperature no longer shows 0 °C.
 - The title bar is dark, matching the dashboard.
-- The update check runs daily instead of only at launch, and retries within the hour when offline.
 
 ### Fixed
 

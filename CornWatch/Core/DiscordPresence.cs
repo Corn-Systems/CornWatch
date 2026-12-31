@@ -17,7 +17,7 @@ namespace CornWatch.Core
         // The Application ID from https://discord.com/developers/applications. It's public, not a
         // secret, and the application's name is what Discord shows after "Playing". While this is
         // empty the setting is saved but nothing is sent. Don't reuse another app's ID: it would show that app's name.
-        public static readonly string clientId = "";
+        public static readonly string clientId = "1588017860272324868";
 
         // Discord shows this button to other people, never on your own profile. Plain address only: no
         // tracking codes, because the privacy policy promises none.
