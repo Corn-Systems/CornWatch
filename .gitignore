@@ -32,7 +32,7 @@ project.lock.json
 settings.json
 history.json
 
-# ── Inno Setup output / build-cornwatch.cmd release folder ───
+# ── Inno Setup output / build-release.cmd release folder ───
 installer_output/
 release/
 

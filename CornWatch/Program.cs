@@ -1,4 +1,5 @@
 using CornWatch.UI.Dashboard;
+using CornWatch.UI.Welcome;
 
 namespace CornWatch;
 
@@ -23,23 +24,33 @@ static class Program
             return;
         }
 
+        SessionLog.SessionHeader();
+        Application.ThreadException += (_, e) => SessionLog.Write("UNHANDLED_THREAD", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex) SessionLog.Write("UNHANDLED_DOMAIN", ex);
+        };
+
+        MainForm? form = null;
+        instance.ListenForShowRequests(() =>
+        {
+            if (form is { } running) running.ShowFromAnotherLaunch();
+            else welcomeDialog.bringToFront();
+        });
+
+        // Nothing is monitored, contacted or written to the history until the privacy policy is
+        // accepted. This also asks when Windows starts CornWatch minimized at sign-in.
+        if (!welcomeDialog.ensureAccepted(SettingsManager.Current)) return;
+
         try
         {
-            SessionLog.SessionHeader();
             Core.StartupManager.RepairIfStale();
-
-            Application.ThreadException += (_, e) => SessionLog.Write("UNHANDLED_THREAD", e.Exception);
-            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            {
-                if (e.ExceptionObject is Exception ex) SessionLog.Write("UNHANDLED_DOMAIN", ex);
-            };
 
             // --minimized overrides the stored preference for this session only (used by the startup registry entry).
             var startMinimized = SettingsManager.Current.StartMinimized || minimizedArg;
 
             _ = HealthHistory.Instance; // warm up the singleton so the first write is fast
-            var form = new MainForm(startMinimized);
-            instance.ListenForShowRequests(form.ShowFromAnotherLaunch);
+            form = new MainForm(startMinimized);
             Application.Run(form);
         }
         finally

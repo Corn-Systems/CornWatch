@@ -30,6 +30,18 @@ public class CornBridge(MainForm form)
         return SettingsManager.ToJson();
     }
 
+    // ── Online features, version and privacy in Settings ──
+
+    public string GetDiscordState() => discordPresence.state.ToString();
+
+    /// <summary>Checks GitHub once; the result arrives through window.cornWatch.onUpdateChecked.</summary>
+    public void CheckForUpdateNow() => form.BeginInvoke((Action)form.CheckForUpdateNow);
+
+    public void OpenReleases() => MainForm.Launch(AppInfo.ReleasesUrl + "/latest");
+
+    /// <summary>Posted, because a dialog must not open from inside a call out of the dashboard.</summary>
+    public void ShowPrivacyPolicy() => form.BeginInvoke((Action)form.ShowPrivacyPolicy);
+
     // ── Top Processes row actions. Each returns "" on success, otherwise a message to show. ──
 
     // name = the process name the row showed; the kill is refused if that PID now belongs to something else.

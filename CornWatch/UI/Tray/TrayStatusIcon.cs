@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using CornWatch.Models;
+using CornSystems;
 
 namespace CornWatch.UI.Tray;
 
@@ -37,8 +38,8 @@ internal static class TrayStatusIcon
                 // ~45% of the icon, bottom-right, with a dark ring so it reads on light and dark taskbars.
                 var d = (int)Math.Round(size.Width * 0.45f);
                 var dot = new Rectangle(size.Width - d, size.Height - d, d, d);
-                using var ring = new SolidBrush(Theme.Bg);
-                using var fill = new SolidBrush(level == Level.Critical ? Theme.Danger : Theme.Warning);
+                using var ring = new SolidBrush(theme.bg);
+                using var fill = new SolidBrush(level == Level.Critical ? theme.danger : theme.warning);
                 g.FillEllipse(ring, dot);
                 var inset = Math.Max(1, d / 6);
                 dot.Inflate(-inset, -inset);

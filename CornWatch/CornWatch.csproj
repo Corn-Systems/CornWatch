@@ -22,7 +22,8 @@
          and a WPF assembly — the WPF one pulls in a newer WindowsBase. The RemoveWebView2Wpf
          target below drops the WPF assembly, but MSBuild still emits the warning during
          dependency resolution before the target fires, so we suppress it here too. -->
-    <NoWarn>$(NoWarn);WFO0003;MSB3277</NoWarn>
+    <!-- CS8981: one-word camelCase types such as theme are deliberate. -->
+    <NoWarn>$(NoWarn);WFO0003;MSB3277;CS8981</NoWarn>
 
     <!-- Single source of truth for the version.  AppInfo.cs reads it via
          AssemblyInformationalVersionAttribute; never hardcode elsewhere. -->
@@ -36,8 +37,7 @@
     <PackageProjectUrl>https://github.com/Corn-Systems/CornWatch</PackageProjectUrl>
 
     <!-- Publish defaults: single self-contained win-x64 exe.
-         `dotnet publish -c Release` → bin\Release\net10.0-windows\win-x64\publish\CornWatch.exe
-         The .iss picks it up from there. -->
+         build-release.cmd publishes to publish\, where the .iss picks it up. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -48,7 +48,7 @@
     <DebugType>embedded</DebugType>
     <!-- Keep NuGet packages' XML doc files out of the publish folder (and so out of the installer). -->
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
-    <!-- build-cornwatch.cmd writes these next to the project; keep them out of the build's item globs. -->
+    <!-- build-release.cmd writes these next to the project; keep them out of the build's item globs. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);publish\**;installer_output\**;release\**</DefaultItemExcludes>
   </PropertyGroup>
 

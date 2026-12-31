@@ -7,12 +7,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Start-up window.** The first launch shows the Corn Systems privacy policy, which has to be accepted to use the app, and asks two things: whether to check online for updates, and whether to use Discord Rich Presence. Both are off until you turn them on. Nothing is monitored or contacted before you accept, and closing the window closes CornWatch.
+- **Discord Rich Presence** (optional). Shows CornWatch, its version, how long it's been open and a button to the [Corn Systems website](https://cornsystems.dev). It talks only to the Discord app on your PC and never sends your readings or PC details.
+- **⚙ Settings**, now top right: the two online options, a **Check Now** button for updates and the privacy policy.
+- The privacy policy as a PDF: `Corn_Systems_privacy_policy.pdf`.
 - `THIRD-PARTY-NOTICES.txt`: licenses of the bundled components (LibreHardwareMonitor, HidSharp, WebView2, .NET…). Installed next to the exe and copied to `release\` for the portable build.
 - README: screenshot and download instructions.
 - Tests for alert notifications, sensor retries, battery detection, integrated-graphics VRAM and WebView2 protection.
 
 ### Changed
 
+- **`build-release.cmd` replaces `build-cornwatch.cmd`.** It is now the same script as in Win11 Optimizer and Corn Downloader, plus the unit tests and third-party notices. It needs Inno Setup 7.
+- **The update check is off until you turn it on,** also when upgrading: it used to run without asking.
 - **Easier to read.** Secondary text and the purple text are lighter (at least 4.5:1 contrast), and the 8–9 px text is now 10–11 px. Core numbers turn dark on bright cells.
 - **CPU and memory sparklines use a fixed 0–100% scale.** They scaled to their own peak, so memory steady at 35% looked the same as 90% and an idle CPU looked busy.
 - **The 24-hour health line is coloured piece by piece.** One bad minute used to turn the whole day red.

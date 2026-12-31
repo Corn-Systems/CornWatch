@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using CornSystems;
@@ -6,6 +7,7 @@ using CornWatch.Core;
 using CornWatch.Models;
 using CornWatch.UI.Overlay;
 using CornWatch.UI.Tray;
+using CornWatch.UI.Welcome;
 
 namespace CornWatch.UI.Dashboard;
 
@@ -53,8 +55,8 @@ public class MainForm : Form
         AutoScaleMode = AutoScaleMode.None; // every pixel value goes through Dpi.S(); never let WinForms double-scale
         Text = "🌽 CornWatch — System Health Dashboard";
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Theme.Bg;
-        DarkTitleBar.Apply(this, Theme.Dusk, Theme.TextPri, Theme.DuskLine);
+        BackColor = theme.bg;
+        DarkTitleBar.Apply(this, theme.dusk, theme.textPri, theme.duskLine);
         ApplyWindowSize();
         if (_settings.WindowState == "Maximized") WindowState = _restoreState = FormWindowState.Maximized;
         DpiChanged += OnFormDpiChanged;
@@ -78,6 +80,7 @@ public class MainForm : Form
 
         _ = StartMonitorAsync(PollInterval);
         if (_settings.CheckForUpdates) _ = CheckForUpdateAsync();
+        discordPresence.apply(_settings.DiscordRichPresence);
     }
 
     // Polls slowly from the tray, unless the overlay is up and needs live numbers.
@@ -121,6 +124,24 @@ public class MainForm : Form
         if (_settings.OverlayEnabled != OverlayVisible) SetOverlayVisible(_settings.OverlayEnabled);
         else _overlay?.ApplySettings(_settings);
         _monitor?.SetPollInterval(PollInterval);
+        discordPresence.apply(_settings.DiscordRichPresence);
+    }
+
+    // Opened from Settings in the dashboard.
+    internal void ShowPrivacyPolicy()
+    {
+        Dpi.Update(this);
+        reportDialog.show(this, "Privacy Policy", "// PRIVACY POLICY", new policyBox(), ("close", "Close", true));
+    }
+
+    // Check Now in Settings: one check, whether or not the launch check is on. The answer goes back to the dashboard.
+    internal async void CheckForUpdateNow()
+    {
+        var info = await UpdateChecker.CheckAsync(_cts.Token);
+        if (_closing || _webView?.CoreWebView2 is not { } core) return;
+        var result = JsonSerializer.Serialize(new { ok = info is not null, isNewer = info?.IsNewer == true, tag = info?.LatestTag });
+        try { await core.ExecuteScriptAsync($"window.cornWatch?.onUpdateChecked({result})"); }
+        catch (Exception ex) { SessionLog.Write("UPDATE_CHECK", ex); }
     }
 
     // Overlay on/off from the hotkey, tray menu or dashboard; remembered for next launch.
@@ -232,6 +253,7 @@ public class MainForm : Form
 
         _closing = true;
         _cts.Cancel();
+        discordPresence.apply(false);
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _trayStatusIcon?.Dispose();
@@ -370,7 +392,7 @@ public class MainForm : Form
     {
         // AllowExternalDrop = false: a file or link dropped on the window would otherwise load in
         // place of the dashboard, with cornBridge (which can end processes) still exposed to it.
-        var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Theme.Bg, AllowExternalDrop = false };
+        var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = theme.bg, AllowExternalDrop = false };
         try
         {
             Controls.Add(view);
@@ -430,8 +452,8 @@ public class MainForm : Form
                       "\n\nDetails are in the log under %AppData%\\CornSystems\\CornWatch\\logs.",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Theme.Warning,
-                BackColor = Theme.Bg,
+                ForeColor = theme.warning,
+                BackColor = theme.bg,
             };
             SetFallbackFont(_fallbackLabel);
             Controls.Add(_fallbackLabel);

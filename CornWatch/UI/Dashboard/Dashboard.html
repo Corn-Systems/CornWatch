@@ -25,7 +25,7 @@
   }
   .logo { font-size:20px; }
   .app-title { font-size:13px; letter-spacing:.12em; color:var(--accent); font-weight:bold; text-transform:uppercase; }
-  .header-right { margin-left:auto; display:flex; align-items:center; gap:16px; font-size:11px; color:var(--muted); }
+  .header-right { margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:16px; font-size:11px; color:var(--muted); }
   #health-badge {
     display:flex; align-items:center; gap:6px; padding:4px 10px;
     border-radius:20px; background:var(--bg3); border:1px solid var(--border);
@@ -144,7 +144,7 @@
   /* ── Settings dialog ── */
   #settings-overlay { position:fixed; inset:0; background:rgba(20,32,24,.75); display:none; align-items:center; justify-content:center; z-index:10; }
   #settings-overlay.open { display:flex; }
-  #settings-panel { background:var(--bg2); border:1px solid var(--border2); border-radius:10px; padding:20px 22px; width:440px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
+  #settings-panel { background:var(--bg); border:1px solid var(--border2); border-radius:10px; padding:20px 22px; width:560px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
   #settings-panel h2 { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
   .set-group { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
   .set-row { display:grid; grid-template-columns:1fr 78px 78px; gap:8px; align-items:center; font-size:11px; }
@@ -153,6 +153,25 @@
   .set-row input[type=checkbox] { justify-self:end; width:15px; height:15px; accent-color:var(--accent); }
   .set-row select { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
   .set-head { color:var(--muted); font-size:9px; letter-spacing:.1em; text-transform:uppercase; }
+  /* Stays in view while the panel scrolls */
+  #settings-actions { display:flex; gap:6px; position:sticky; bottom:-20px; background:var(--bg); padding:10px 0 20px; margin-bottom:-20px; }
+  .opt-group { font-size:12px; font-weight:bold; color:var(--accent); border-bottom:1px solid var(--border); padding-bottom:7px; margin-top:6px; }
+  .opt-card { display:flex; align-items:center; gap:12px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid var(--accent); padding:10px 14px 11px 13px; }
+  .opt-card.switch { border-left-color:var(--border); }
+  .opt-card.switch:has(input:checked) { border-left-color:var(--green); }
+  .opt-text { flex:1; min-width:0; }
+  .opt-title { font-size:13px; font-weight:bold; }
+  .opt-desc, .opt-note { font-family:'Segoe UI',sans-serif; font-size:13px; line-height:1.4; color:var(--dim); margin-top:3px; }
+  .opt-note { font-size:12px; }
+  .opt-note:empty { display:none; }
+  .opt-card .ctrl-btn { flex:none; font-family:'Segoe UI',sans-serif; font-size:12px; letter-spacing:0; color:var(--text); border-radius:0; padding:7px 14px; }
+  .opt-card input[type=checkbox] { appearance:none; flex:none; width:40px; height:20px; border-radius:10px; background:var(--border2); position:relative; cursor:pointer; }
+  .opt-card input[type=checkbox]::after { content:''; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--text); }
+  .opt-card input[type=checkbox]:checked { background:var(--accent); }
+  .opt-card input[type=checkbox]:checked::after { left:23px; background:#1d1705; }
+  .opt-card input[type=checkbox]:focus-visible { outline:1px solid var(--text); outline-offset:2px; }
+  .settings-btn { background:var(--text); color:#1d1705; border:0; padding:7px 14px; font-family:inherit; font-size:12px; font-weight:bold; cursor:pointer; }
+  .settings-btn:hover { background:var(--accent); }
   #settings-error { color:var(--red); font-size:11px; min-height:14px; }
 
   /* ── GPU selector (only shown with more than one GPU) ── */
@@ -168,12 +187,13 @@
   <header>
     <span class="logo">🌽</span>
     <span class="app-title">CornWatch</span>
-    <span style="font-size:11px;color:var(--muted)" id="cpu-name">—</span>
+    <span style="font-size:11px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="cpu-name">—</span>
     <div class="header-right">
       <span id="app-version"></span>
       <span id="uptime" title="System uptime"></span>
       <span id="timestamp">—</span>
       <div id="health-badge"><span class="dot"></span><span id="health-val">—</span></div>
+      <button onclick="openSettings()" class="settings-btn">⚙ SETTINGS</button>
     </div>
   </header>
 
@@ -298,7 +318,6 @@
         </div>
         <div style="display:flex;gap:6px">
           <button onclick="toggleStartup()" class="ctrl-btn" id="startup-btn">Startup: ...</button>
-          <button onclick="openSettings()"  class="ctrl-btn" style="color:var(--accent)">Settings</button>
         </div>
         <button onclick="showSensorDump()" class="ctrl-btn" style="font-size:10px;padding:5px 8px">GPU / Sensor Debug</button>
       </div>
@@ -363,7 +382,7 @@
     <h2>Settings</h2>
     <div id="settings-fields"></div>
     <div id="settings-error"></div>
-    <div style="display:flex;gap:6px">
+    <div id="settings-actions">
       <button onclick="saveSettings()"  class="ctrl-btn primary">Save</button>
       <button onclick="closeSettings()" class="ctrl-btn">Cancel</button>
     </div>
@@ -852,8 +871,20 @@ const THRESHOLDS = [
 const TOGGLES = [
   ['Notify on critical alerts',  'notifyOnCritical'],
   ['Start minimized to tray',    'startMinimized'],
-  ['Check for updates on start', 'checkForUpdates'],
 ];
+// Same texts as OptionCard.cs, which the start-up window uses.
+const ONLINE_FEATURES = [
+  ['checkForUpdates', 'Check online for updates',
+   "Asks GitHub at launch whether a newer version is out. Nothing is downloaded. GitHub sees your IP address and this app's version."],
+  ['discordRichPresence', 'Discord Rich Presence',
+   "Shows CornWatch, its version, how long it's been open and a link to our website on your Discord profile. Never your readings or PC details."],
+];
+const DISCORD_NOTES = {
+  notConfigured: ['Not available in this version yet. Your choice is saved.', 'var(--amber)'],
+  waiting:       ['Waiting for the Discord app to open', 'var(--dim)'],
+  connected:     ['✔ Showing on Discord', 'var(--green)'],
+  rejected:      ['✘ Discord refused the connection. See the session log.', 'var(--red)'],
+};
 const OVERLAY_CORNERS = [['TopLeft','Top left'], ['TopRight','Top right'], ['BottomLeft','Bottom left'], ['BottomRight','Bottom right']];
 let loadedSettings = null;
 
@@ -863,6 +894,23 @@ function fillSettings(cfg) {
   const num = k => `<input type="number" id="set-${k}" value="${Number(cfg[k])}" min="1" step="1">`;
   document.getElementById('settings-fields').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:7px">
+      <div class="opt-group">// ONLINE FEATURES</div>
+      ${ONLINE_FEATURES.map(([k, title, desc]) => `<label class="opt-card switch">
+        <div class="opt-text"><div class="opt-title">${title}</div><div class="opt-desc">${desc}</div><div class="opt-note" id="note-${k}"></div></div>
+        <input type="checkbox" id="set-${k}" ${cfg[k] ? 'checked' : ''}></label>`).join('')}
+      <div class="opt-group">// VERSION</div>
+      <div class="opt-card">
+        <div class="opt-text"><div class="opt-title" id="version-title">CornWatch</div>
+          <div class="opt-desc">Checks GitHub once, whether or not the switch above is on.</div><div class="opt-note" id="note-version"></div></div>
+        <button onclick="checkForUpdateNow()" class="ctrl-btn" id="check-now-btn">↺ Check Now</button>
+        <button onclick="host().OpenReleases()" class="ctrl-btn">⬇ Releases ↗</button>
+      </div>
+      <div class="opt-group">// PRIVACY</div>
+      <div class="opt-card">
+        <div class="opt-text"><div class="opt-title">Privacy policy</div><div class="opt-desc">What the app does and doesn't share.</div></div>
+        <button onclick="host().ShowPrivacyPolicy()" class="ctrl-btn">View</button>
+      </div>
+      <div class="opt-group">// MONITORING</div>
       <div class="set-group">General</div>
       <div class="set-row single"><span>Poll interval (ms, 250–30000)</span>
         <input type="number" id="set-pollIntervalMs" value="${Number(cfg.pollIntervalMs)}" min="250" max="30000" step="250"></div>
@@ -884,15 +932,56 @@ function fillSettings(cfg) {
     </div>`;
 }
 
+function setNote(id, text, color) {
+  const note = document.getElementById('note-' + id);
+  if (!note) return;
+  note.textContent = text;
+  note.style.color = color;
+}
+
+// Live while Settings is open: Discord may be opened or closed meanwhile.
+let discordNoteTimer = 0;
+async function refreshDiscordNote() {
+  const box = document.getElementById('set-discordRichPresence');
+  if (!box) return;
+  if (box.checked !== loadedSettings.discordRichPresence) { setNote('discordRichPresence', 'Press Save to apply', 'var(--dim)'); return; }
+  try { setNote('discordRichPresence', ...(DISCORD_NOTES[await host().GetDiscordState()] ?? ['', ''])); }
+  catch(e) { console.warn('bridge unavailable', e); }
+}
+
+async function checkForUpdateNow() {
+  document.getElementById('check-now-btn').disabled = true;
+  setNote('version', '⏳ Checking GitHub…', 'var(--amber)');
+  try { await host().CheckForUpdateNow(); }
+  catch(e) { window.cornWatch.onUpdateChecked({ ok:false }); }
+}
+
+window.cornWatch.onUpdateChecked = r => {
+  const btn = document.getElementById('check-now-btn');
+  if (!btn) return;
+  btn.disabled = false;
+  if (!r.ok) setNote('version', "✘ Couldn't reach GitHub. Check your connection and try again.", 'var(--red)');
+  else if (r.isNewer) setNote('version', `⬆ ${r.tag} is available. You have ${document.getElementById('app-version').textContent}.`, 'var(--accent)');
+  else setNote('version', '✔ You have the latest version', 'var(--green)');
+};
+
 async function openSettings() {
   try {
     fillSettings(JSON.parse(await host().GetSettings()));
+    document.getElementById('version-title').textContent = 'CornWatch ' + document.getElementById('app-version').textContent;
+    document.getElementById('set-discordRichPresence').addEventListener('change', refreshDiscordNote);
+    clearInterval(discordNoteTimer);
+    discordNoteTimer = setInterval(refreshDiscordNote, 1000);
+    refreshDiscordNote();
     document.getElementById('settings-error').textContent = '';
     document.getElementById('settings-overlay').classList.add('open');
   } catch(e) { alert('Settings unavailable: ' + e); }
 }
 
-function closeSettings() { document.getElementById('settings-overlay').classList.remove('open'); }
+function closeSettings() {
+  clearInterval(discordNoteTimer);
+  document.getElementById('settings-overlay').classList.remove('open');
+}
 
 async function saveSettings() {
   const err = document.getElementById('settings-error');
@@ -901,6 +990,7 @@ async function saveSettings() {
   const edited = {};
   edited.pollIntervalMs = Math.round(read('pollIntervalMs'));
   edited.alertSustainSeconds = Math.round(read('alertSustainSeconds'));
+  for (const [k] of ONLINE_FEATURES) edited[k] = document.getElementById('set-' + k).checked;
   for (const [, k] of TOGGLES) edited[k] = document.getElementById('set-' + k).checked;
   for (const [label, w, c] of THRESHOLDS) {
     edited[w] = read(w); edited[c] = read(c);

@@ -9,16 +9,16 @@ internal sealed class TrayMenuRenderer() : ToolStripProfessionalRenderer(new Tra
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         // The disabled header row ("CornWatch v0.4.0") reads as a gold title, not a greyed-out item.
-        e.TextColor = e.Item.Tag as string == "header" ? Theme.Accent
-            : !e.Item.Enabled ? Theme.TextSec
-            : e.Item.Selected ? Theme.Accent
-            : Theme.TextPri;
+        e.TextColor = e.Item.Tag as string == "header" ? theme.accent
+            : !e.Item.Enabled ? theme.textSec
+            : e.Item.Selected ? theme.accent
+            : theme.textPri;
         base.OnRenderItemText(e);
     }
 
     protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
     {
-        e.ArrowColor = Theme.TextDim;
+        e.ArrowColor = theme.textDim;
         base.OnRenderArrow(e);
     }
 
@@ -29,8 +29,8 @@ internal sealed class TrayMenuRenderer() : ToolStripProfessionalRenderer(new Tra
         if (r.Width <= 0 || r.Height <= 0) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var bg = new SolidBrush(Theme.AccentGlow)) g.FillRectangle(bg, r);
-        using var pen = new Pen(Theme.Accent, Math.Max(1.5f, Dpi.S(2f))) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        using (var bg = new SolidBrush(theme.accentGlow)) g.FillRectangle(bg, r);
+        using var pen = new Pen(theme.accent, Math.Max(1.5f, Dpi.S(2f))) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         g.DrawLines(pen,
         [
             new PointF(r.Left + r.Width * 0.22f, r.Top + r.Height * 0.52f),

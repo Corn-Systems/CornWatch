@@ -1,34 +1,29 @@
 @echo off
 setlocal EnableExtensions
 rem -------------------------------------------------------------------------
-rem build-cornwatch.cmd - builds the CornWatch release files into CornWatch\release\:
+rem build-release.cmd - builds the CornWatch release files into CornWatch\release\:
 rem   release\CornWatch-Portable.exe
 rem   release\CornWatch-Setup-<version>.exe
 rem   release\SHA256SUMS.txt
 rem   release\THIRD-PARTY-NOTICES.txt
-rem Needs the .NET 10 SDK and Inno Setup 7 (Inno Setup 6 also works).
-rem Double-click it, or run it from any folder. The version comes from <Version> in CornWatch.csproj.
+rem Needs the .NET 10 SDK and Inno Setup 7. Double-click it, or run it from any folder.
 rem
-rem Unit tests run first and stop the build if any fail. Set SKIP_TESTS=1 to skip them.
+rem Every Corn Systems C# app has this same script, based on win11op's. Only the names and folders
+rem (and the versioned installer name) differ, so copy any other change to every repo.
 rem
-rem Code signing (optional). Set ONE of these before running:
+rem Only in CornWatch: the unit tests run first and stop the build if any fail (set SKIP_TESTS=1 to
+rem skip them), and THIRD-PARTY-NOTICES.txt ships with the release. If MicrosoftEdgeWebView2Setup.exe
+rem is next to CornWatch.iss, the installer bundles it.
+rem
+rem Code signing (optional, see docs\SIGNING.md in the win11op repo). Set ONE of these before running:
 rem   SIGN_CERT_SHA1       thumbprint of a code-signing certificate in your certificate store
 rem                        (also works for a hardware token / cloud HSM that exposes one)
 rem   SIGN_PFX             path to a .pfx file, with SIGN_PFX_PASSWORD
 rem Optional: SIGN_TIMESTAMP (default http://timestamp.digicert.com)
-rem With neither set, everything is built unsigned.
-rem
-rem Optional: drop MicrosoftEdgeWebView2Setup.exe next to CornWatch.iss and the installer
-rem bundles the WebView2 bootstrapper (see CornWatch.iss).
+rem With neither set, everything is built unsigned, the same as before.
 rem -------------------------------------------------------------------------
 
 cd /d "%~dp0CornWatch" || goto :fail
-
-where dotnet >nul 2>&1 || (
-    echo.
-    echo The .NET SDK was not found - get .NET 10 from https://dotnet.microsoft.com/download/dotnet/10.0
-    goto :fail
-)
 
 if not defined SIGN_TIMESTAMP set "SIGN_TIMESTAMP=http://timestamp.digicert.com"
 set "SIGNING="
@@ -37,31 +32,18 @@ if defined SIGN_PFX set "SIGNING=1"
 
 if defined SIGNING call :findSigntool || goto :fail
 
-rem Find Inno Setup before spending time on tests and publishing.
-set "ISCC="
-for %%v in (7 6) do (
-    if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup %%v\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup %%v\ISCC.exe"
-    if not defined ISCC if exist "%ProgramFiles(x86)%\Inno Setup %%v\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup %%v\ISCC.exe"
-    if not defined ISCC if exist "%ProgramFiles%\Inno Setup %%v\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup %%v\ISCC.exe"
-)
-if not defined ISCC (
-    echo.
-    echo Inno Setup 7 not found - get it from https://jrsoftware.org/isinfo.php
-    goto :fail
-)
-
 echo.
 if defined SKIP_TESTS (
     echo [1/5] Skipping unit tests ^(SKIP_TESTS is set^).
 ) else (
     echo [1/5] Running unit tests...
-    dotnet test "..\CornWatch.sln" -c Release --nologo -v q || goto :fail
+    dotnet test "..\CornWatch.sln" -c Release || goto :fail
 )
 
 echo.
 echo [2/5] Publishing the portable single-file exe...
 if exist publish rmdir /s /q publish
-dotnet publish CornWatch.csproj -c Release -o publish --nologo || goto :fail
+dotnet publish CornWatch.csproj -c Release -o publish || goto :fail
 
 if defined SIGNING (
     echo.
@@ -69,7 +51,17 @@ if defined SIGNING (
     call :sign "publish\CornWatch.exe" || goto :fail
 ) else (
     echo.
-    echo [3/5] Skipping code signing - no certificate configured.
+    echo [3/5] Skipping code signing - no certificate configured ^(see docs\SIGNING.md in the win11op repo^).
+)
+
+set "ISCC="
+if exist "%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe"
+if not defined ISCC if exist "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe"
+if not defined ISCC if exist "%ProgramFiles%\Inno Setup 7\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 7\ISCC.exe"
+if not defined ISCC (
+    echo.
+    echo Inno Setup 7 not found - get it from https://jrsoftware.org/isinfo.php
+    goto :fail
 )
 
 echo.
@@ -77,9 +69,9 @@ echo [4/5] Compiling the installer...
 if exist installer_output rmdir /s /q installer_output
 if defined SIGNING (
     rem Inno signs Setup.exe and the uninstaller it embeds; $q is Inno's quote, $f the file to sign
-    "%ISCC%" /Q /DPublishDir=publish /DSIGN "/Ssigntool=$q%SIGNTOOL%$q %ISS_SIGN_ARGS% $f" CornWatch.iss || goto :fail
+    "%ISCC%" /Q /DSIGN "/Ssigntool=$q%SIGNTOOL%$q %ISS_SIGN_ARGS% $f" CornWatch.iss || goto :fail
 ) else (
-    "%ISCC%" /Q /DPublishDir=publish CornWatch.iss || goto :fail
+    "%ISCC%" /Q CornWatch.iss || goto :fail
 )
 
 set "SETUP="
@@ -117,7 +109,7 @@ echo.
 pause
 exit /b 0
 
-rem -- helpers ---------------------------------------------------------------
+rem ── helpers ────────────────────────────────────────────────────────────────
 
 :findSigntool
 rem signtool ships with the Windows SDK; take the newest x64 copy, or one already on PATH

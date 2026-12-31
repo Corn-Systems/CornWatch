@@ -42,7 +42,8 @@ Windows 11 and most Windows 10 PCs; if it's missing, CornWatch shows where to ge
 | **Overlay**          | Always-on-top, click-through CPU/GPU/RAM/battery readout for gaming (Ctrl+Alt+O) |
 | **Notifications**    | Tray balloon when a new critical alert appears            |
 | **Settings Panel**   | Poll interval, alert thresholds and toggles, in the UI    |
-| **Update Check**     | Daily background check against GitHub Releases            |
+| **Update Check**     | Checks GitHub Releases at launch, if you turn it on       |
+| **Discord**          | Optional Rich Presence with a link to cornsystems.dev     |
 
 While minimized to the tray, polling automatically slows to 5s to stay out
 of the way (unless the overlay is showing); it returns to the configured interval
@@ -64,7 +65,7 @@ CornWatch/
 ├── AppSettings.cs               User preferences + SettingsManager
 ├── SessionLog.cs                Persistent daily log
 ├── UpdateChecker.cs             GitHub Releases version check
-├── Theme.cs                     Corn Systems colours for the WinForms shell
+├── Theme.cs                     Shared Corn Systems palette and fonts
 ├── DarkTitleBar.cs              Shared Corn Systems dark title bar helper
 ├── Dpi.cs                       Shared Corn Systems PerMonitorV2 DPI helper
 ├── app.manifest                 PerMonitorV2 DPI awareness, Common Controls v6
@@ -86,6 +87,8 @@ CornWatch/
 │   ├── ProcessWatchdog.cs       Top-N process sampling (CPU delta based)
 │   ├── SnapshotExporter.cs      JSON snapshot export
 │   ├── StartupManager.cs        HKCU Run key startup toggle
+│   ├── PrivacyPolicy.cs         The policy text and its version
+│   ├── DiscordPresence.cs       Discord Rich Presence over Discord's local pipe
 │   └── Wmi.cs                   Disposing WMI query helper
 ├── Models/
 │   └── SystemSnapshot.cs        Data model serialised to JSON
@@ -97,6 +100,11 @@ CornWatch/
     ├── Overlay/
     │   ├── OverlayForm.cs        Click-through in-game overlay
     │   └── HotkeyWindow.cs       Global Ctrl+Alt+O hotkey
+    ├── Welcome/
+    │   ├── WelcomeDialog.cs      Start-up window: privacy policy, update check and Discord questions
+    │   ├── OptionCard.cs         One question with its switch
+    │   ├── PolicyBox.cs          Draws the policy; ReportDialog.cs shows it from Settings
+    │   └── …                     Shared Corn Systems controls (FlatButton, ToggleSwitch, DpiLayout…)
     └── Tray/
         ├── TrayStatusIcon.cs     Health-tinted tray icon + tooltip
         ├── TrayMenuRenderer.cs   Corn Systems-styled tray menu
@@ -158,16 +166,24 @@ Run the tests with `dotnet test` from the repository root.
 
 User preferences are stored at `%AppData%\CornSystems\CornWatch\settings.json`
 and survive reinstalls. Everything except window size is editable from the
-**Settings** button in the dashboard:
+**⚙ Settings** button at the top right of the dashboard:
 
 - Poll interval (default 1 s, slows to 5 s in tray)
 - Usage alert delay: how long CPU / RAM / VRAM must stay over a threshold before alerting (default 30 s)
 - Window size (stored in 96-DPI pixels, so it is the same on any monitor) and state
 - Start minimized to tray
 - All alert thresholds (CPU %, CPU temp, RAM %, disk %, GPU temp, VRAM %)
-- Update check on/off
+- Update check on/off (off until you turn it on)
+- Discord Rich Presence on/off (off until you turn it on)
 - Critical-alert tray notifications on/off
 - Overlay on/off, corner and opacity
+
+The first launch shows the [Corn Systems privacy policy](Corn_Systems_privacy_policy.pdf), which has to
+be accepted to use the app, and asks about the update check and Discord. When the policy changes, update
+the text in `Core/PrivacyPolicy.cs`, raise its `version` by one and replace the PDF: everyone is asked again.
+
+Discord Rich Presence needs an Application ID in `Core/DiscordPresence.cs` (`clientId`), from an application
+named CornWatch at <https://discord.com/developers/applications>. Until one is set, nothing is sent.
 
 Health score history (last 24 hours, one averaged entry per minute) is stored
 alongside settings in `history.json` and persists across restarts.
@@ -183,7 +199,7 @@ WebView2 Evergreen bootstrapper.
 
 The easy way: install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 and [Inno Setup 7](https://jrsoftware.org/isinfo.php), then double-click
-`build-cornwatch.cmd` in the repo root. It runs the tests, builds both exes, and
+`build-release.cmd` in the repo root (the same script in every Corn Systems C# app). It runs the tests, builds both exes, and
 opens `CornWatch\release\` with:
 
 - `CornWatch-Portable.exe`
@@ -199,7 +215,7 @@ By hand:
 
 ```
 cd CornWatch
-dotnet publish -c Release
+dotnet publish CornWatch.csproj -c Release -o publish
 ISCC.exe CornWatch.iss
 # → installer_output\CornWatch-Setup-<version>.exe
 ```

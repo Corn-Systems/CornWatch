@@ -1,5 +1,6 @@
 using System.Drawing.Text;
 using CornWatch.Models;
+using CornSystems;
 
 namespace CornWatch.UI.Overlay;
 
@@ -31,7 +32,7 @@ internal sealed class OverlayForm : Form
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.None;
-        BackColor = Theme.Bg;
+        BackColor = theme.bg;
         Text = "CornWatch Overlay";
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
         _scale = DeviceDpi / 96f;
@@ -104,14 +105,14 @@ internal sealed class OverlayForm : Form
     {
         var g = e.Graphics;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        using (var border = new Pen(Theme.Border)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-        using (var accent = new SolidBrush(Theme.Accent)) g.FillRectangle(accent, 0, 0, S(AccentWidth), Height);
+        using (var border = new Pen(theme.border)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        using (var accent = new SolidBrush(theme.accent)) g.FillRectangle(accent, 0, 0, S(AccentWidth), Height);
 
         var x0 = S(AccentWidth) + S(Pad);
         var y = S(Pad);
         foreach (var (label, value, valueColor, extra, extraColor) in Rows(_snap))
         {
-            TextRenderer.DrawText(g, label, _font, new Point(x0, y), Theme.TextSec, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, label, _font, new Point(x0, y), theme.textSec, TextFormatFlags.NoPadding);
             var xv = x0 + _labelWidth + S(ColumnGap);
             TextRenderer.DrawText(g, value, _bold, new Rectangle(xv, y, _valueWidth, _rowHeight), valueColor,
                 TextFormatFlags.NoPadding | TextFormatFlags.Right);
@@ -176,25 +177,25 @@ internal sealed class OverlayForm : Form
         var c = _settings;
         if (s is null)
         {
-            yield return ("CPU", "…", Theme.TextDim, null, Theme.TextDim);
+            yield return ("CPU", "…", theme.textDim, null, theme.textDim);
             yield break;
         }
 
         var cpuTemp = s.CpuTempAvailable && s.CpuTemperature > 0 ? s.CpuTemperature : (float?)null;
-        yield return ("CPU", $"{s.CpuTotalUsage:0}%", Theme.ForLevel(s.CpuTotalUsage, c.CpuWarnPercent, c.CpuCritPercent),
-            cpuTemp is { } ct ? $"{ct:0}°C" : "—", cpuTemp is { } ct2 ? Theme.ForLevel(ct2, c.CpuWarnTempC, c.CpuCritTempC) : Theme.TextSec);
+        yield return ("CPU", $"{s.CpuTotalUsage:0}%", theme.forLevel(s.CpuTotalUsage, c.CpuWarnPercent, c.CpuCritPercent),
+            cpuTemp is { } ct ? $"{ct:0}°C" : "—", cpuTemp is { } ct2 ? theme.forLevel(ct2, c.CpuWarnTempC, c.CpuCritTempC) : theme.textSec);
 
         if (s.Gpus.FirstOrDefault() is { } gpu)
             // GPU load has no threshold of its own (a game is meant to max it), so it stays neutral.
-            yield return ("GPU", $"{gpu.UsagePercent:0}%", Theme.TextPri,
-                gpu.TemperatureCelsius is { } gt ? $"{gt:0}°C" : "—", gpu.TemperatureCelsius is { } gt2 ? Theme.ForLevel(gt2, c.GpuWarnTempC, c.GpuCritTempC) : Theme.TextSec);
+            yield return ("GPU", $"{gpu.UsagePercent:0}%", theme.textPri,
+                gpu.TemperatureCelsius is { } gt ? $"{gt:0}°C" : "—", gpu.TemperatureCelsius is { } gt2 ? theme.forLevel(gt2, c.GpuWarnTempC, c.GpuCritTempC) : theme.textSec);
 
-        yield return ("RAM", $"{s.RamUsagePercent:0}%", Theme.ForLevel(s.RamUsagePercent, c.RamWarnPercent, c.RamCritPercent), null, Theme.TextSec);
+        yield return ("RAM", $"{s.RamUsagePercent:0}%", theme.forLevel(s.RamUsagePercent, c.RamWarnPercent, c.RamCritPercent), null, theme.textSec);
 
         if (s.Battery is { } b)
             // "+" = plugged in (Courier New has no lightning-bolt glyph).
             yield return ("BAT", $"{b.ChargePercent:0}%{(b.OnAcPower ? "+" : "")}",
-                b.ChargePercent <= 10 && !b.OnAcPower ? Theme.Danger : b.ChargePercent <= 25 && !b.OnAcPower ? Theme.Warning : Theme.Success,
-                null, Theme.TextSec);
+                b.ChargePercent <= 10 && !b.OnAcPower ? theme.danger : b.ChargePercent <= 25 && !b.OnAcPower ? theme.warning : theme.success,
+                null, theme.textSec);
     }
 }

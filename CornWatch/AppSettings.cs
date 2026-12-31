@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using CornWatch.Core;
 
 namespace CornWatch;
 
@@ -16,7 +18,17 @@ internal sealed class AppSettings
     public bool StartMinimized { get; set; }
 
     public int PollIntervalMs { get; set; } = 1000;
-    public bool CheckForUpdates { get; set; } = true;
+
+    // The two online features. Off until the user turns them on, in the start-up window or in Settings.
+    public bool CheckForUpdates { get; set; }
+    public bool DiscordRichPresence { get; set; }
+    // The privacyPolicy.version the user last accepted; 0 = never asked.
+    public int PrivacyPolicyVersion { get; set; }
+
+    // First launch, or the policy changed since the user last accepted it.
+    [JsonIgnore]
+    public bool NeedsWelcome => PrivacyPolicyVersion < privacyPolicy.version;
+
     public bool NotifyOnCritical { get; set; } = true;    // tray balloon when a critical alert appears
 
     // CPU, RAM and VRAM usage must stay over a threshold this long before it alerts (0 = at once).
@@ -52,6 +64,9 @@ internal sealed class AppSettings
     // Forces every value into a sane range so a hand-edited file or bad UI input can't break alerting.
     public void Normalize()
     {
+        // The update check used to be on without asking, so a "true" saved before the policy was
+        // ever accepted isn't the user's choice.
+        if (PrivacyPolicyVersion <= 0) CheckForUpdates = DiscordRichPresence = false;
         PollIntervalMs = ClampPollInterval(PollIntervalMs);
         AlertSustainSeconds = Math.Clamp(AlertSustainSeconds, 0, MaxAlertSustainSeconds);
         (CpuWarnPercent, CpuCritPercent) = Pair(CpuWarnPercent, CpuCritPercent, 100f);
@@ -94,18 +109,20 @@ internal static class SettingsManager
         catch (Exception ex) { SessionLog.Write("SETTINGS", ex); }
     }
 
-    // Applies settings edited in the dashboard. Window geometry is owned by the form, so it is kept as-is.
+    // Applies settings edited in the dashboard. Window geometry is owned by the form and the accepted
+    // policy version by the start-up window, so both are kept as-is.
     public static void Update(string incomingJson)
     {
         var incoming = JsonSerializer.Deserialize<AppSettings>(incomingJson, _json)
             ?? throw new JsonException("Settings payload was empty.");
+        incoming.PrivacyPolicyVersion = Current.PrivacyPolicyVersion;
         incoming.Normalize();
         incoming.WindowWidth = Current.WindowWidth;
         incoming.WindowHeight = Current.WindowHeight;
         incoming.WindowState = Current.WindowState;
 
         foreach (var prop in typeof(AppSettings).GetProperties())
-            prop.SetValue(Current, prop.GetValue(incoming));
+            if (prop.CanWrite) prop.SetValue(Current, prop.GetValue(incoming));
         Save();
         SessionLog.Write("[SETTINGS] updated from dashboard");
     }
