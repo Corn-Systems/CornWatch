@@ -90,6 +90,13 @@ public class MainForm : Form
         ? Math.Max(TrayPollIntervalMs, _settings.PollIntervalMs)
         : _settings.PollIntervalMs;
 
+    private void UpdatePolling()
+    {
+        if (_monitor is null) return;
+        _monitor.ReadProcesses = !_inTray;
+        _monitor.SetPollInterval(PollInterval);
+    }
+
     // LibreHardwareMonitor, WMI and the performance counters take a second or two to open.
     // Doing that off the UI thread lets the window and the dashboard appear straight away.
     private async Task StartMonitorAsync(int intervalMs)
@@ -104,7 +111,7 @@ public class MainForm : Form
             }
             _monitor = monitor;
             monitor.SnapshotReady += OnSnapshotReady;
-            monitor.SetPollInterval(PollInterval); // the window may have moved to or from the tray meanwhile
+            UpdatePolling(); // the window may have moved to or from the tray meanwhile
         }
         catch (Exception ex) { SessionLog.Write("MONITOR_START", ex); }
     }
@@ -125,7 +132,7 @@ public class MainForm : Form
     {
         if (_settings.OverlayEnabled != OverlayVisible) SetOverlayVisible(_settings.OverlayEnabled);
         else _overlay?.ApplySettings(_settings);
-        _monitor?.SetPollInterval(PollInterval);
+        UpdatePolling();
         discordPresence.apply(_settings.DiscordRichPresence);
     }
 
@@ -165,7 +172,7 @@ public class MainForm : Form
             _settings.OverlayEnabled = visible;
             SettingsManager.Save();
         }
-        _monitor?.SetPollInterval(PollInterval);
+        UpdatePolling();
     }
 
     internal async void ExportPngFromUi()
@@ -363,7 +370,7 @@ public class MainForm : Form
         Show();
         WindowState = _restoreState;
         Activate();
-        _monitor?.SetPollInterval(PollInterval);
+        UpdatePolling();
     }
 
     private void HideToTray()
@@ -371,7 +378,7 @@ public class MainForm : Form
         _inTray = true;
         ShowInTaskbar = false;
         Hide();
-        _monitor?.SetPollInterval(PollInterval);
+        UpdatePolling();
     }
 
     private async Task CheckForUpdateAsync()

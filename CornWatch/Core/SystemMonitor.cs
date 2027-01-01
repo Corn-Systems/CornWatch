@@ -32,7 +32,7 @@ public sealed class SystemMonitor : IDisposable
     private int _cpuBaseMhz;
     private int _cpuTempFailures;
     private int _polling;
-    private volatile bool _disposed;
+    private volatile bool _disposed, _readProcesses = true;
 
     public SystemMonitor(int intervalMs)
     {
@@ -56,6 +56,10 @@ public sealed class SystemMonitor : IDisposable
         _timer = new System.Threading.Timer(_ => Poll(), null,
             TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(AppSettings.ClampPollInterval(intervalMs)));
     }
+
+    // Only the dashboard shows processes, and going through them all is the slowest read, so it's
+    // skipped while the window is in the tray. With the overlay up, a game needs that time.
+    public bool ReadProcesses { set => _readProcesses = value; }
 
     public void SetPollInterval(int ms)
     {
@@ -137,7 +141,7 @@ public sealed class SystemMonitor : IDisposable
         Guarded("MONITOR_DRIVE_HEALTH", () => snap.PhysicalDisks = _drives.Read());
         Guarded("MONITOR_BATTERY", () => snap.Battery = _battery.Read());
         Guarded("MONITOR_GPU", () => snap.Gpus = _gpus.Read());
-        Guarded("MONITOR_PROCS", () => snap.Processes = _watchdog.Read());
+        if (_readProcesses) Guarded("MONITOR_PROCS", () => snap.Processes = _watchdog.Read());
 
         HealthEvaluator.Evaluate(snap, SettingsManager.Current, _sustain);
         return snap;

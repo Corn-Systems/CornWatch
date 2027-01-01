@@ -1,1127 +1,1127 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>CornWatch</title>
-<style>
-  :root {
-    /* Corn Systems palette — keep in sync with Theme.cs and the JS COLORS table below. */
-    --bg:#142018; --bg2:#1a2a1f; --bg3:#223629;
-    --dusk:#1b1545; --dusk-line:#3a3080;
-    --border:#2f4636; --border2:#466251;
-    --accent:#f6c445; --accent-hover:#eef0dc; --sky:#b9a8ff;
-    --green:#22c55e; --amber:#f0a35e; --red:#f87171;
-    --text:#eef0dc; --dim:#b8c3ad; --muted:#8e9c87;
-    --font:'Courier New','Consolas',monospace;
-  }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  html,body { width:100%; height:100%; background:var(--bg); color:var(--text); font-family:var(--font); overflow:hidden; }
-
-  #root { display:grid; grid-template-rows:48px 1fr; height:100vh; }
-
-  header {
-    display:flex; align-items:center; gap:14px; padding:0 20px;
-    background:var(--dusk); border-bottom:1px solid var(--dusk-line); border-left:3px solid var(--accent);
-  }
-  .logo { font-size:20px; }
-  .app-title { font-size:13px; letter-spacing:.12em; color:var(--accent); font-weight:bold; text-transform:uppercase; }
-  .header-right { margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:16px; font-size:11px; color:var(--muted); }
-  #health-badge {
-    display:flex; align-items:center; gap:6px; padding:4px 10px;
-    border-radius:20px; background:var(--bg3); border:1px solid var(--border);
-    font-size:12px; font-weight:bold; letter-spacing:.05em; transition:color .4s;
-  }
-  #health-badge .dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 2s ease-in-out infinite; }
-  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
-
-  /* ── Dashboard grid: 4 columns, 2 rows ── */
-  #dashboard {
-    display:grid;
-    grid-template-columns: 1fr 1fr 1fr 260px;
-    grid-template-rows: 1fr 1fr;
-    gap:1px; background:var(--border); overflow:hidden;
-  }
-
-  .card {
-    background:var(--bg); padding:16px 18px;
-    display:flex; flex-direction:column; gap:10px; overflow:hidden; position:relative;
-  }
-  .card-label { font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
-  .card-sub { font-size:11px; color:var(--muted); }
-
-  /* ── Gauge ring ── */
-  .gauge-wrap { position:relative; width:100%; flex:1; display:flex; align-items:center; justify-content:center; }
-  .gauge-svg { width:100%; max-width:130px; }
-  .gauge-center { position:absolute; text-align:center; pointer-events:none; }
-  .gauge-pct { font-size:20px; font-weight:bold; }
-  .gauge-unit { font-size:10px; color:var(--muted); }
-  .ring-bg { fill:none; stroke:var(--bg3); }
-  .ring-fg { fill:none; stroke-linecap:round; transition:stroke-dashoffset .6s ease, stroke .4s; }
-
-  /* ── CPU heatmap ── */
-  #cpu-heatmap { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; align-content:start; }
-  #cpu-heatmap.dense { grid-template-columns:repeat(6,1fr); gap:3px; }
-  .scroll-col { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--bg3) transparent; }
-  .core-cell { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--dim); transition:background .4s; }
-
-  /* ── Disk bars ── */
-  .disk-row { display:flex; flex-direction:column; gap:3px; }
-  .disk-header { display:flex; justify-content:space-between; gap:8px; font-size:11px; }
-  .disk-bar-wrap { height:6px; background:var(--bg3); border-radius:3px; overflow:hidden; }
-  .disk-bar { height:100%; border-radius:3px; transition:width .6s ease, background .4s; }
-
-  /* ── GPU card ── */
-  .gpu-stat-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; }
-  .gpu-stat-label { color:var(--muted); font-size:11px; letter-spacing:.06em; }
-  .gpu-stat-val { font-weight:bold; transition:color .4s; }
-  .gpu-bar-wrap { height:4px; background:var(--bg3); border-radius:2px; overflow:hidden; margin-top:2px; }
-  .gpu-bar { height:100%; border-radius:2px; transition:width .6s ease, background .4s; }
-  .gpu-name { font-size:11px; flex-shrink:0; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-
-  .ctrl-btn {
-    flex:1; background:var(--bg3); border:1px solid var(--border2);
-    color:var(--dim); padding:9px 8px; border-radius:8px; cursor:pointer;
-    font-size:11px; font-family:inherit; letter-spacing:.05em;
-    transition:background .2s;
-  }
-  .ctrl-btn:hover { background:var(--border); color:var(--text); }
-  .ctrl-btn.primary { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:bold; }
-  .ctrl-btn.primary:hover { background:var(--accent-hover); color:var(--bg); }
-
-  /* ── Alerts ── */
-  #alerts-card { grid-column:4; grid-row:1/3; }
-  .alert-list { display:flex; flex-direction:column; gap:6px; flex:1; overflow-y:auto; }
-  .alert-item { padding:8px 10px; border-radius:6px; border-left:3px solid var(--green); background:var(--bg3); font-size:11px; line-height:1.5; }
-  .alert-item.warning { border-color:var(--amber); }
-  .alert-item.critical { border-color:var(--red); background:rgba(248,113,113,.10); }
-  .alert-cat { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
-  .no-alerts { font-size:12px; color:var(--green); opacity:.8; text-align:center; margin-top:20px; }
-
-  /* ── Sparkline ── */
-  .sparkline { width:100%; height:28px; }
-  .spark-path { fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
-
-  /* ── Process / bottom row ── */
-  #proc-card { grid-column:1/4; }
-  #bottom-row { display:grid; flex:1; min-height:0; gap:24px; grid-template-rows:minmax(0,1fr);
-                grid-template-columns:170px minmax(140px,1fr) minmax(190px,1fr) minmax(250px,1.2fr); }
-  #bottom-row > div { min-width:0; min-height:0; }
-  #procs-col { overflow:hidden; display:flex; flex-direction:column; }
-  .proc-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed; }
-  .proc-table th { color:var(--muted); text-align:left; padding:0 8px 4px 0; font-weight:normal; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
-  .proc-table td { padding:3px 8px 3px 0; border-top:1px solid var(--border); }
-  .proc-bar { display:inline-block; height:4px; border-radius:2px; background:var(--green); vertical-align:middle; transition:width .4s; }
-
-  .proc-table tbody tr { cursor:pointer; }
-  .proc-table tbody tr:hover td { background:var(--bg3); }
-
-  /* ── Process row menu ── */
-  .ctx-menu { position:fixed; z-index:20; width:230px; background:var(--bg2); border:1px solid var(--border2); border-radius:8px;
-              padding:4px; box-shadow:0 10px 28px rgba(0,0,0,.55); display:flex; flex-direction:column; }
-  .ctx-menu[hidden] { display:none; }
-  .ctx-menu button { text-align:left; background:none; border:0; color:var(--text); font-family:inherit; font-size:11px;
-                     padding:7px 10px; border-radius:5px; cursor:pointer; }
-  .ctx-menu button:hover { background:var(--bg3); color:var(--accent); }
-  .ctx-menu button.danger { color:var(--red); }
-  .ctx-menu button.danger.confirm { background:rgba(248,113,113,.15); }
-  .ctx-title { font-size:11px; color:var(--muted); padding:6px 10px 4px; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ctx-sep { height:1px; background:var(--border); margin:3px 6px; }
-  .ctx-msg { font-size:11px; line-height:1.5; color:var(--amber); padding:4px 10px 6px; }
-  .ctx-msg:empty { display:none; }
-
-  /* ── Drive health ── */
-  .drive-row { display:flex; flex-direction:column; gap:1px; font-size:11px; }
-  .drive-head { display:flex; justify-content:space-between; gap:8px; }
-  .drive-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .drive-meta { font-size:10px; color:var(--muted); }
-  .kind-badge { font-size:10px; letter-spacing:.08em; color:var(--dim); border:1px solid var(--border2); border-radius:3px; padding:0 3px; margin-right:4px; }
-
-  /* ── Battery ── */
-  #battery-wrap { border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:5px; }
-  #battery-wrap[hidden] { display:none; }
-
-  /* ── 24h health history ── */
-  #history-wrap { border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:4px; }
-  #history-svg { width:100%; height:44px; }
-  #history-caption { font-size:10px; color:var(--muted); }
-
-  /* ── Settings dialog ── */
-  #settings-overlay { position:fixed; inset:0; background:rgba(20,32,24,.75); display:none; align-items:center; justify-content:center; z-index:10; }
-  #settings-overlay.open { display:flex; }
-  #settings-panel { background:var(--bg); border:1px solid var(--border2); border-radius:10px; padding:20px 22px; width:560px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
-  #settings-panel h2 { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
-  .set-group { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
-  .set-row { display:grid; grid-template-columns:1fr 78px 78px; gap:8px; align-items:center; font-size:11px; }
-  .set-row.single { grid-template-columns:1fr 164px; }
-  .set-row input[type=number] { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
-  .set-row input[type=checkbox] { justify-self:end; width:15px; height:15px; accent-color:var(--accent); }
-  .set-row select { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
-  .set-head { color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
-  /* Stays in view while the panel scrolls */
-  #settings-actions { display:flex; gap:6px; position:sticky; bottom:-20px; background:var(--bg); padding:10px 0 20px; margin-bottom:-20px; }
-  .opt-group { font-size:12px; font-weight:bold; color:var(--accent); border-bottom:1px solid var(--border); padding-bottom:7px; margin-top:6px; }
-  .opt-card { display:flex; align-items:center; gap:12px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid var(--accent); padding:10px 14px 11px 13px; }
-  .opt-card.switch { border-left-color:var(--border); }
-  .opt-card.switch:has(input:checked) { border-left-color:var(--green); }
-  .opt-text { flex:1; min-width:0; }
-  .opt-title { font-size:13px; font-weight:bold; }
-  .opt-desc, .opt-note { font-family:'Segoe UI',sans-serif; font-size:13px; line-height:1.4; color:var(--dim); margin-top:3px; }
-  .opt-note { font-size:12px; }
-  .opt-note:empty { display:none; }
-  .opt-card .ctrl-btn { flex:none; font-family:'Segoe UI',sans-serif; font-size:12px; letter-spacing:0; color:var(--text); border-radius:0; padding:7px 14px; }
-  .opt-card input[type=checkbox] { appearance:none; flex:none; width:40px; height:20px; border-radius:10px; background:var(--border2); position:relative; cursor:pointer; }
-  .opt-card input[type=checkbox]::after { content:''; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--text); }
-  .opt-card input[type=checkbox]:checked { background:var(--accent); }
-  .opt-card input[type=checkbox]:checked::after { left:23px; background:#1d1705; }
-  .opt-card input[type=checkbox]:focus-visible { outline:1px solid var(--text); outline-offset:2px; }
-  .settings-btn { background:var(--text); color:#1d1705; border:0; padding:7px 14px; font-family:inherit; font-size:12px; font-weight:bold; cursor:pointer; }
-  .settings-btn:hover { background:var(--accent); }
-  #settings-error { color:var(--red); font-size:11px; min-height:14px; }
-
-  /* ── GPU selector (only shown with more than one GPU) ── */
-  #gpu-tabs { display:none; gap:4px; }
-  #gpu-tabs.multi { display:flex; }
-  .gpu-tab { flex:1; min-width:0; background:var(--bg3); border:1px solid var(--border); color:var(--muted); border-radius:6px; padding:4px 6px; font-family:inherit; font-size:10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .gpu-tab.active { border-color:var(--accent); color:var(--accent); }
-
-  /* ── Small windows (the minimum is 960×640) ── */
-  /* Too narrow for four columns: the network chart moves under the CPU cores. */
-  @media (max-width:1180px) {
-    #bottom-row { gap:8px 18px; grid-template-rows:minmax(0,1fr) auto;
-                  grid-template-columns:180px minmax(0,1fr) minmax(240px,1.25fr);
-                  grid-template-areas:"cores disk procs" "net disk procs"; }
-    #cores-col { grid-area:cores; }
-    #net-col   { grid-area:net; }
-    #disk-col  { grid-area:disk; }
-    #procs-col { grid-area:procs; }
-    #cpu-heatmap, #cpu-heatmap.dense { grid-template-columns:repeat(8,1fr); gap:3px; }
-    #net-canvas { height:44px !important; }
-  }
-  @media (max-height:700px) {
-    .card { padding:11px 14px; gap:7px; }
-  }
-</style>
-</head>
-<body>
-<div id="root">
-
-  <header>
-    <span class="logo">🌽</span>
-    <span class="app-title">CornWatch</span>
-    <span style="font-size:11px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="cpu-name">—</span>
-    <div class="header-right">
-      <span id="app-version"></span>
-      <span id="uptime" title="System uptime"></span>
-      <span id="timestamp">—</span>
-      <div id="health-badge"><span class="dot"></span><span id="health-val">—</span></div>
-      <button onclick="openSettings()" class="settings-btn">⚙ SETTINGS</button>
-    </div>
-  </header>
-
-  <div id="dashboard">
-
-    <!-- CPU -->
-    <div class="card">
-      <span class="card-label">CPU Usage</span>
-      <div class="gauge-wrap">
-        <svg class="gauge-svg" viewBox="0 0 100 100">
-          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
-          <circle id="cpu-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
-            stroke="#22c55e" stroke-dasharray="238.76" stroke-dashoffset="238.76"
-            transform="rotate(-90 50 50)"/>
-        </svg>
-        <div class="gauge-center">
-          <div class="gauge-pct" id="cpu-pct">0%</div>
-          <div class="gauge-unit">total</div>
-        </div>
-      </div>
-      <svg class="sparkline" id="cpu-spark" viewBox="0 0 200 28" preserveAspectRatio="none"></svg>
-      <div class="card-sub" id="cpu-temp">Temp: —</div>
-    </div>
-
-    <!-- RAM -->
-    <div class="card">
-      <span class="card-label">Memory</span>
-      <div class="gauge-wrap">
-        <svg class="gauge-svg" viewBox="0 0 100 100">
-          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
-          <circle id="ram-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
-            stroke="#22c55e" stroke-dasharray="238.76" stroke-dashoffset="238.76"
-            transform="rotate(-90 50 50)"/>
-        </svg>
-        <div class="gauge-center">
-          <div class="gauge-pct" id="ram-pct">0%</div>
-          <div class="gauge-unit">used</div>
-        </div>
-      </div>
-      <svg class="sparkline" id="ram-spark" viewBox="0 0 200 28" preserveAspectRatio="none"></svg>
-      <div class="card-sub" id="ram-gb">— / — GB</div>
-    </div>
-
-    <!-- GPU -->
-    <div class="card" id="gpu-card">
-      <span class="card-label">GPU</span>
-      <div id="gpu-tabs"></div>
-      <div class="gpu-name" id="gpu-name">Detecting...</div>
-
-      <div class="gauge-wrap" style="flex:unset;height:80px">
-        <svg class="gauge-svg" viewBox="0 0 100 100" style="max-width:80px">
-          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
-          <circle id="gpu-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
-            stroke="#b9a8ff" stroke-dasharray="238.76" stroke-dashoffset="238.76"
-            transform="rotate(-90 50 50)"/>
-        </svg>
-        <div class="gauge-center" style="position:relative;margin-left:8px;text-align:left">
-          <div style="font-size:22px;font-weight:bold" id="gpu-pct">0%</div>
-          <div style="font-size:10px;color:var(--muted)">GPU load</div>
-        </div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:6px;flex:1">
-
-        <div class="gpu-stat-row">
-          <span class="gpu-stat-label">TEMP</span>
-          <span class="gpu-stat-val" id="gpu-temp">—</span>
-        </div>
-
-        <div>
-          <div class="gpu-stat-row">
-            <span class="gpu-stat-label">VRAM</span>
-            <span class="gpu-stat-val" id="gpu-vram">—</span>
-          </div>
-          <div class="gpu-bar-wrap">
-            <div class="gpu-bar" id="gpu-vram-bar" style="width:0%;background:var(--sky)"></div>
-          </div>
-        </div>
-
-        <div class="gpu-stat-row">
-          <span class="gpu-stat-label">FAN</span>
-          <span class="gpu-stat-val" id="gpu-fan">—</span>
-        </div>
-
-        <div class="gpu-stat-row">
-          <span class="gpu-stat-label">COMPUTE</span>
-          <span class="gpu-stat-val" id="gpu-compute">—</span>
-        </div>
-
-        <div class="gpu-stat-row">
-          <span class="gpu-stat-label">POWER</span>
-          <span class="gpu-stat-val" id="gpu-power">—</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Alerts (spans both rows) -->
-    <div class="card" id="alerts-card">
-      <span class="card-label">Health Alerts</span>
-      <div class="alert-list" id="alert-list">
-        <div class="no-alerts">All systems nominal</div>
-      </div>
-      <div id="battery-wrap" hidden>
-        <span class="card-label">Battery</span>
-        <div class="disk-header"><span id="bat-state">—</span><span id="bat-pct" style="font-weight:bold">—</span></div>
-        <div class="disk-bar-wrap"><div class="disk-bar" id="bat-bar" style="width:0%"></div></div>
-        <div class="card-sub" id="bat-detail" style="font-size:10px"></div>
-      </div>
-      <div id="history-wrap">
-        <span class="card-label">Health · last 24h</span>
-        <svg id="history-svg" viewBox="0 0 240 44" preserveAspectRatio="none"></svg>
-        <div id="history-caption">Collecting data…</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <div style="display:flex;gap:6px">
-          <button onclick="host().OpenProcessManager()"  class="ctrl-btn">Task Manager</button>
-          <button onclick="host().OpenResourceMonitor()" class="ctrl-btn">Res Monitor</button>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button onclick="exportSnapshot()" class="ctrl-btn">Export JSON</button>
-          <button onclick="exportPng()"      class="ctrl-btn">Export PNG</button>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button onclick="toggleStartup()" class="ctrl-btn" id="startup-btn">Startup: ...</button>
-        </div>
-        <button onclick="showSensorDump()" class="ctrl-btn" style="font-size:10px;padding:5px 8px">GPU / Sensor Debug</button>
-      </div>
-    </div>
-
-    <!-- Bottom row: cores + net + disk + processes -->
-    <div class="card" id="proc-card" style="gap:8px">
-      <div id="bottom-row">
-
-        <div class="scroll-col" id="cores-col">
-          <span class="card-label">CPU Cores</span>
-          <div id="cpu-heatmap" style="margin-top:8px"></div>
-        </div>
-
-        <div id="net-col" style="overflow:hidden">
-          <span class="card-label">Network</span>
-          <div style="font-size:11px;color:var(--muted);margin:4px 0"><span style="color:var(--sky)">▲</span> <span id="net-up">0</span> Mbps &nbsp; <span style="color:var(--accent)">▼</span> <span id="net-down">0</span> Mbps</div>
-          <canvas id="net-canvas" style="display:block;width:100%;height:60px"></canvas>
-          <div class="card-sub" id="net-adapter" style="margin-top:4px">—</div>
-        </div>
-
-        <div class="scroll-col" id="disk-col" style="padding-right:4px">
-          <span class="card-label">Disk I/O &amp; Space</span>
-          <div style="font-size:11px;color:var(--muted);margin-top:6px">
-            R: <span id="disk-read">0</span> MB/s &nbsp; W: <span id="disk-write">0</span> MB/s
-          </div>
-          <div id="disk-bars" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
-          <div id="drive-health-wrap" style="margin-top:14px" hidden>
-            <span class="card-label">Drive Health</span>
-            <div id="drive-health" style="display:flex;flex-direction:column;gap:7px;margin-top:6px"></div>
-          </div>
-        </div>
-
-        <div id="procs-col">
-          <span class="card-label">Top Processes</span>
-          <div style="flex:1;overflow-y:auto;margin-top:6px">
-            <table class="proc-table">
-              <thead>
-                <tr title="Click a process for actions">
-                  <th>Process</th>
-                  <th style="width:92px">CPU</th>
-                  <th style="width:70px">Mem</th>
-                </tr>
-              </thead>
-              <tbody id="proc-tbody">
-                <tr><td colspan="3" style="color:var(--muted)">Sampling...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
-</div>
-
-<div id="proc-menu" class="ctx-menu" hidden></div>
-
-<div id="settings-overlay" onclick="if (event.target === this) closeSettings()">
-  <div id="settings-panel">
-    <h2>Settings</h2>
-    <div id="settings-fields"></div>
-    <div id="settings-error"></div>
-    <div id="settings-actions">
-      <button onclick="saveSettings()"  class="ctrl-btn primary">Save</button>
-      <button onclick="closeSettings()" class="ctrl-btn">Cancel</button>
-    </div>
-  </div>
-</div>
-
-<script>
-'use strict';
-
-const HIST = 60;
-const cpuHist = Array(HIST).fill(0);
-const ramHist = Array(HIST).fill(0);
-const netUp   = Array(80).fill(0);
-const netDown = Array(80).fill(0);
-
-const netCanvas = document.getElementById('net-canvas');
-const netCtx    = netCanvas.getContext('2d');
-
-// ── XSS-safe text helper ─────────────────────────────────────────────────────
-// All user-supplied strings (process names, drive labels, adapter names) must
-// go through esc() before they touch the DOM via innerHTML.
-function esc(str) {
-  const d = document.createElement('div');
-  d.appendChild(document.createTextNode(str ?? ''));
-  return d.innerHTML;
-}
-
-// ── Colour helpers ───────────────────────────────────────────────────────────
-const COLORS = { green:'#22c55e', amber:'#f0a35e', red:'#f87171', accent:'#f6c445', sky:'#b9a8ff', bg:'#142018' };
-// Drive temperatures [warm, hot] by drive kind: there is no drive threshold in Settings.
-// Hard drives are rated to about 60 °C; NVMe drives run hotter and throttle around 80 °C.
-const DRIVE_TEMPS = { HDD:[50, 60], SSD:[60, 70], NVMe:[70, 80] };
-function driveTempColor(v, kind) {
-  const [warm, hot] = DRIVE_TEMPS[kind] || DRIVE_TEMPS.SSD;
-  return levelColor(v, warm, hot);
-}
-// Alert thresholds from Settings, so a value is coloured by the same rule that raises its alert
-// (red above critical, amber above warning). Defaults match AppSettings until GetSettings answers.
-let TH = {
-  cpuWarnPercent:70, cpuCritPercent:90, cpuWarnTempC:75, cpuCritTempC:85,
-  ramWarnPercent:80, ramCritPercent:90, diskWarnPercent:90, diskCritPercent:95,
-  gpuWarnTempC:80, gpuCritTempC:95, gpuVramWarnPercent:85, gpuVramCritPercent:95,
-};
-function applyThresholds(cfg) {
-  for (const k of Object.keys(TH)) if (Number.isFinite(cfg?.[k])) TH[k] = cfg[k];
-}
-function levelColor(v, warn, crit) {
-  if (v > crit) return COLORS.red;
-  if (v > warn) return COLORS.amber;
-  return COLORS.green;
-}
-const cpuColor  = v => levelColor(v, TH.cpuWarnPercent, TH.cpuCritPercent);
-const ramColor  = v => levelColor(v, TH.ramWarnPercent, TH.ramCritPercent);
-const diskColor = v => levelColor(v, TH.diskWarnPercent, TH.diskCritPercent);
-const vramColor = v => levelColor(v, TH.gpuVramWarnPercent, TH.gpuVramCritPercent);
-const cpuTempColor = v => levelColor(v, TH.cpuWarnTempC, TH.cpuCritTempC);
-const gpuTempColor = v => levelColor(v, TH.gpuWarnTempC, TH.gpuCritTempC);
-// Health score (higher is better): red below 50, amber below 80.
-function scoreColor(score) {
-  if (score < 50) return COLORS.red;
-  if (score < 80) return COLORS.amber;
-  return COLORS.green;
-}
-
-// Idle cores stay dark; load fades in as corn gold, and a pegged core turns red.
-function coreColor(v) {
-  if (v > 85) return COLORS.red;
-  return `rgba(246,196,69,${(0.08 + Math.max(0, Math.min(100, v)) / 100 * 0.85).toFixed(2)})`;
-}
-
-// Accepts "critical" / "Critical" / 2 — never throws on either shape.
-function sevClass(sev) {
-  if (typeof sev === 'number') return ['info','warning','critical'][sev] || 'info';
-  return String(sev || 'info').toLowerCase();
-}
-
-function fmtUptime(s) {
-  if (!s || s <= 0) return '';
-  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return d > 0 ? `up ${d}d ${h}h` : h > 0 ? `up ${h}h ${m}m` : `up ${m}m`;
-}
-
-// Dark digits once the gold (or red) behind them is bright.
-const coreTextColor = v => v > 50 ? COLORS.bg : 'var(--dim)';
-
-function setRing(id, pct, color) {
-  const el = document.getElementById(id);
-  el.style.strokeDashoffset = 238.76 - (pct / 100) * 238.76;
-  el.style.stroke = color;
-}
-
-function renderSparkline(svgId, data, color) {
-  const svg = document.getElementById(svgId);
-  // Always 0–100 %, so the line's height means the same as the gauge above it.
-  const W = 200, H = 28, y = v => H - 1 - Math.max(0, Math.min(100, v)) / 100 * (H - 2);
-  const pts = data.map((v,i) => `${(i/(data.length-1)*W).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  // Safe: pts contains only numbers and spaces — no user strings.
-  svg.innerHTML = `<polyline class="spark-path" points="${pts}" stroke="${color}" opacity=".6"/>`;
-}
-
-// The canvas backing store is sized in device pixels and drawn in CSS pixels, so the chart
-// stays sharp at 125–200 % display scaling instead of being upscaled from 96 DPI.
-function drawNetChart() {
-  const dpr = window.devicePixelRatio || 1;
-  const W = netCanvas.clientWidth || 300, H = netCanvas.clientHeight || 60;
-  const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
-  if (netCanvas.width !== bw || netCanvas.height !== bh) { netCanvas.width = bw; netCanvas.height = bh; }
-  netCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const max = Math.max(...netUp, ...netDown, 0.1);
-  const n = netUp.length;
-  function line(data, color) {
-    netCtx.beginPath();
-    data.forEach((v,i) => {
-      const x = (i/(n-1))*W, y = H - (v/max)*H*0.9 - 4;
-      i===0 ? netCtx.moveTo(x,y) : netCtx.lineTo(x,y);
-    });
-    netCtx.strokeStyle = color; netCtx.lineWidth = 1.5; netCtx.stroke();
-  }
-  netCtx.clearRect(0,0,W,H);
-  line(netDown, COLORS.accent); line(netUp, COLORS.sky);
-}
-
-// ── GPU card ─────────────────────────────────────────────────────────────────
-// With several GPUs the card shows one at a time; the choice is remembered.
-// Below this it is integrated graphics, whose small memory is normally full: no alert, no colour.
-// Same value as HealthEvaluator.VramAlertMinMb.
-const VRAM_ALERT_MIN_MB = 1024;
-let lastGpus = [];
-let selectedGpu = 0;
-try { selectedGpu = Number(localStorage.getItem('selectedGpu')) || 0; } catch(e) {}
-
-function selectGpu(i) {
-  selectedGpu = i;
-  try { localStorage.setItem('selectedGpu', i); } catch(e) {}
-  renderGpu();
-}
-
-function renderGpu() {
-  const set = (id, text) => { document.getElementById(id).textContent = text; };
-  const tabs = document.getElementById('gpu-tabs');
-  if (selectedGpu >= lastGpus.length) selectedGpu = 0;
-  tabs.classList.toggle('multi', lastGpus.length > 1);
-  const tabKey = lastGpus.map(g => g.name).join('|') + '#' + selectedGpu;
-  if (tabs.dataset.key !== tabKey) {
-    tabs.dataset.key = tabKey;
-    tabs.innerHTML = lastGpus.map((g, i) =>
-      `<button class="gpu-tab${i === selectedGpu ? ' active' : ''}" onclick="selectGpu(${i})" title="${esc(g.name)}">${esc(g.name)}</button>`).join('');
-  }
-
-  const gpu = lastGpus[selectedGpu];
-  if (!gpu) {
-    // Clear the last GPU's readings instead of leaving them frozen on screen.
-    set('gpu-name', 'No GPU detected');
-    for (const id of ['gpu-temp', 'gpu-vram', 'gpu-fan', 'gpu-compute', 'gpu-power']) set(id, '—');
-    document.getElementById('gpu-temp').style.color = 'var(--muted)';
-    set('gpu-pct', '0%');
-    setRing('gpu-ring', 0, COLORS.sky);
-    document.getElementById('gpu-vram-bar').style.width = '0%';
-    return;
-  }
-
-  set('gpu-name', gpu.name || 'Unknown GPU');
-  const gpuPct = Math.round(gpu.usagePercent);
-  set('gpu-pct', gpuPct + '%');
-  document.getElementById('gpu-pct').style.color = COLORS.sky;
-  setRing('gpu-ring', gpuPct, COLORS.sky);
-
-  // Sensors are null when the vendor API doesn't expose them — show N/A rather than zero.
-  const tempEl = document.getElementById('gpu-temp');
-  const temp = gpu.temperatureCelsius;
-  tempEl.textContent = temp == null ? 'N/A' : `${temp.toFixed(0)}°C`;
-  tempEl.style.color = temp == null ? 'var(--muted)' : gpuTempColor(temp);
-  set('gpu-fan',   gpu.fanRpm == null ? 'N/A' : gpu.fanRpm > 0 ? `${Math.round(gpu.fanRpm)} RPM` : '0 RPM (idle)');
-  set('gpu-power', gpu.powerWatts == null ? 'N/A' : `${gpu.powerWatts.toFixed(0)} W`);
-  set('gpu-compute', gpu.computeUsagePercent > 0 ? `${gpu.computeUsagePercent.toFixed(1)}%` : '—');
-
-  const vramPct = Math.round(gpu.vramUsagePercent);
-  set('gpu-vram', gpu.vramTotalMb > 0 ? `${(gpu.vramUsedMb/1024).toFixed(1)} / ${(gpu.vramTotalMb/1024).toFixed(1)} GB` : '—');
-  const bar = document.getElementById('gpu-vram-bar');
-  bar.style.width = vramPct + '%';
-  bar.style.background = gpu.vramTotalMb >= VRAM_ALERT_MIN_MB && gpu.vramUsagePercent > TH.gpuVramWarnPercent
-    ? vramColor(gpu.vramUsagePercent) : COLORS.sky;
-}
-
-// ── Main snapshot handler ────────────────────────────────────────────────────
-window.cornWatch = {
-  onSnapshot(snap) {
-
-    // Header
-    const cpuLabel = (snap.cpuName || '—') +
-      (snap.cpuBaseSpeedMhz > 0 ? ` @ ${(snap.cpuBaseSpeedMhz/1000).toFixed(1)} GHz` : '');
-    document.getElementById('cpu-name').textContent  = cpuLabel;
-    document.getElementById('timestamp').textContent = new Date(snap.timestamp).toLocaleTimeString();
-    document.getElementById('uptime').textContent    = fmtUptime(snap.uptimeSeconds);
-    const hv = document.getElementById('health-val');
-    hv.textContent = `${snap.healthScore}/100`;
-    hv.style.color = scoreColor(snap.healthScore);
-    document.querySelector('#health-badge .dot').style.background = scoreColor(snap.healthScore);
-
-    // CPU
-    const cpuPct = Math.round(snap.cpuTotalUsage);
-    document.getElementById('cpu-pct').textContent = cpuPct + '%';
-    document.getElementById('cpu-pct').style.color = cpuColor(snap.cpuTotalUsage);
-    setRing('cpu-ring', cpuPct, cpuColor(snap.cpuTotalUsage));
-    cpuHist.push(cpuPct); cpuHist.shift();
-    renderSparkline('cpu-spark', cpuHist, cpuColor(snap.cpuTotalUsage));
-
-    // CPU temp — only readable when elevated, and then only if a driver or the firmware reports it.
-    const tempEl = document.getElementById('cpu-temp');
-    if (!snap.cpuTempAvailable) {
-      tempEl.textContent = snap.isElevated ? 'Temp: N/A — no sensor reading' : 'Temp: N/A — run as admin';
-      tempEl.title = snap.isElevated ? 'CornWatch is running as administrator, but this PC reported no CPU temperature. Installing the PawnIO driver (pawnio.eu) usually fixes that.' : '';
-      tempEl.style.color = 'var(--muted)';
-    } else if (snap.cpuTemperature > 0) {
-      tempEl.title = '';
-      tempEl.textContent = `Temp: ${snap.cpuTemperature.toFixed(0)}°C`;
-      tempEl.style.color = cpuTempColor(snap.cpuTemperature);
-    } else {
-      tempEl.textContent = 'Temp: —';
-      tempEl.style.color = 'var(--muted)';
-    }
-
-    // RAM
-    const ramPct = Math.round(snap.ramUsagePercent);
-    document.getElementById('ram-pct').textContent = ramPct + '%';
-    document.getElementById('ram-pct').style.color = ramColor(snap.ramUsagePercent);
-    setRing('ram-ring', ramPct, ramColor(snap.ramUsagePercent));
-    ramHist.push(ramPct); ramHist.shift();
-    renderSparkline('ram-spark', ramHist, ramColor(snap.ramUsagePercent));
-    document.getElementById('ram-gb').textContent =
-      `${(snap.ramUsedBytes/1073741824).toFixed(1)} / ${(snap.ramTotalBytes/1073741824).toFixed(1)} GB`;
-
-    // GPU
-    lastGpus = snap.gpus || [];
-    renderGpu();
-
-    // Net
-    document.getElementById('net-up').textContent      = snap.networkSentMbps.toFixed(2);
-    document.getElementById('net-down').textContent    = snap.networkReceivedMbps.toFixed(2);
-    // Safe: use textContent for adapter name (user-controlled string).
-    document.getElementById('net-adapter').textContent = snap.activeAdapterName || '—';
-    netUp.push(snap.networkSentMbps);       netUp.shift();
-    netDown.push(snap.networkReceivedMbps); netDown.shift();
-    drawNetChart();
-
-    // Disk I/O
-    document.getElementById('disk-read').textContent  = snap.diskReadMbps.toFixed(1);
-    document.getElementById('disk-write').textContent = snap.diskWriteMbps.toFixed(1);
-
-    // Disk bars — esc() on driveLetter and label (both can be unusual on user machines)
-    document.getElementById('disk-bars').innerHTML = (snap.disks || []).map(d => {
-      const pct    = Math.round(d.usagePercent);
-      const color  = diskColor(d.usagePercent);
-      const freeGb = (d.freeBytes / 1073741824).toFixed(0);
-      return `
-        <div class="disk-row">
-          <div class="disk-header">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.driveLetter)} ${esc(d.label || '')}</span>
-            <span style="white-space:nowrap"><span style="font-size:10px;color:var(--muted)">${freeGb} GB free</span> <span style="color:${color}">${pct}%</span></span>
-          </div>
-          <div class="disk-bar-wrap">
-            <div class="disk-bar" style="width:${pct}%;background:${color}"></div>
-          </div>
-        </div>`;
-    }).join('');
-
-    renderDriveHealth(snap.physicalDisks || [], snap.isElevated);
-    renderBattery(snap.battery);
-
-    // CPU core heatmap
-    const heatmap = document.getElementById('cpu-heatmap');
-    const cores = snap.cpuCoreUsages || [];
-    if (heatmap.children.length !== cores.length) {
-      heatmap.classList.toggle('dense', cores.length > 16);
-      // Core indices are numbers — safe to use directly.
-      heatmap.innerHTML = cores.map((_,i) =>
-        `<div class="core-cell" id="core-${i}">${i}</div>`).join('');
-    }
-    cores.forEach((v,i) => {
-      const cell = document.getElementById(`core-${i}`);
-      if (cell) { cell.style.background = coreColor(v); cell.style.color = coreTextColor(v); }
-    });
-
-    // Processes
-    updateProcessTable(snap.processes);
-
-    // Alerts
-    const list   = document.getElementById('alert-list');
-    const alerts = snap.alerts || [];
-    list.innerHTML = alerts.length === 0
-      ? '<div class="no-alerts">All systems nominal ✓</div>'
-      : alerts.map(a => `
-          <div class="alert-item ${sevClass(a.severity)}">
-            <div class="alert-cat">${esc(a.category)}</div>
-            ${esc(a.message)}
-          </div>`).join('');
-  }
-};
-
-// ── Drive health ─────────────────────────────────────────────────────────────
-const HEALTH = {
-  healthy:   ['Healthy',   COLORS.green],
-  warning:   ['Warning',   COLORS.amber],
-  unhealthy: ['Failing',   COLORS.red],
-  unknown:   ['Unknown',   'var(--muted)'],
-};
-function fmtSize(bytes) {
-  if (!(bytes > 0)) return '';
-  const tb = bytes / 1e12;
-  return tb >= 1 ? `${tb.toFixed(tb >= 10 ? 0 : 1)} TB` : `${Math.round(bytes / 1e9)} GB`;
-}
-function renderDriveHealth(drives, isElevated) {
-  const wrap = document.getElementById('drive-health-wrap');
-  wrap.hidden = drives.length === 0;
-  if (!drives.length) return;
-  // Safe: drive names go through esc(); everything else is numbers or constants.
-  document.getElementById('drive-health').innerHTML = drives.map(d => {
-    const [label, color] = HEALTH[String(d.health).toLowerCase()] || HEALTH.unknown;
-    const meta = [fmtSize(d.sizeBytes)];
-    if (d.temperatureCelsius != null) meta.push(`<span style="color:${driveTempColor(d.temperatureCelsius, d.kind)}">${d.temperatureCelsius.toFixed(0)}°C</span>`);
-    if (d.wearPercent != null) meta.push(`<span style="color:${d.wearPercent >= 90 ? COLORS.red : d.wearPercent >= 70 ? COLORS.amber : 'inherit'}">${d.wearPercent.toFixed(0)}% worn</span>`);
-    if (d.isRemovable) meta.push('removable');
-    return `<div class="drive-row">
-        <div class="drive-head">
-          <span class="drive-name" title="${esc(d.name)}"><span class="kind-badge">${esc(d.kind)}</span>${esc(d.name)}</span>
-          <span style="color:${color};white-space:nowrap">${label}</span>
-        </div>
-        <div class="drive-meta">${meta.filter(Boolean).join(' · ')}</div>
-      </div>`;
-  }).join('') + (isElevated || drives.some(d => d.wearPercent != null) ? '' :
-      '<div class="drive-meta">Wear &amp; temperature: run CornWatch as admin</div>');
-}
-
-// ── Battery ──────────────────────────────────────────────────────────────────
-function fmtDuration(sec) {
-  const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-function renderBattery(b) {
-  const wrap = document.getElementById('battery-wrap');
-  wrap.hidden = !b;
-  if (!b) return;
-  const pct = Math.round(b.chargePercent);
-  const low = !b.onAcPower && pct <= 10, warn = !b.onAcPower && pct <= 25;
-  const color = low ? COLORS.red : warn ? COLORS.amber : COLORS.green;
-  const state = b.isCharging ? 'Charging' : b.onAcPower ? 'Plugged in' : 'On battery';
-  document.getElementById('bat-state').textContent = state;
-  const pctEl = document.getElementById('bat-pct');
-  pctEl.textContent = pct + '%';
-  pctEl.style.color = color;
-  const bar = document.getElementById('bat-bar');
-  bar.style.width = pct + '%';
-  bar.style.background = color;
-
-  const parts = [];
-  if (b.rateWatts != null) parts.push(`${b.isCharging ? '+' : b.onAcPower ? '' : '−'}${b.rateWatts.toFixed(1)} W`);
-  if (b.remainingSeconds > 0) parts.push(`${fmtDuration(b.remainingSeconds)} left`);
-  if (b.wearPercent != null) parts.push(`${b.wearPercent.toFixed(0)}% wear`);
-  if (b.fullChargeCapacityWh != null && b.designedCapacityWh != null)
-    parts.push(`${b.fullChargeCapacityWh.toFixed(0)}/${b.designedCapacityWh.toFixed(0)} Wh`);
-  document.getElementById('bat-detail').textContent = parts.join(' · ') || '—';
-}
-
-// ── Process row menu ─────────────────────────────────────────────────────────
-// Click (or right-click) a row: end it / all instances, open its folder, or search for it.
-let lastProcs = [];
-const procMenu = document.getElementById('proc-menu');
-
-function closeProcMenu() { procMenu.hidden = true; procMenu.innerHTML = ''; }
-
-async function openProcMenu(p, x, y) {
-  let protection = '';
-  try { protection = await host().GetProcessProtection(p.name); } catch(e) { /* outside CornWatch */ }
-  const many = p.instanceCount > 1;
-  // Safe: the name goes through esc(); data-act values are constants.
-  procMenu.innerHTML = `
-    <div class="ctx-title" title="${esc(p.name)}">${esc(p.name)} · PID ${Number(p.pid)}${many ? ` · ${Number(p.instanceCount)} running` : ''}</div>
-    <div class="ctx-sep"></div>
-    ${protection ? `<div class="ctx-msg" style="color:var(--muted)">${esc(protection)}</div>` : `
-      ${many ? `<button class="danger" data-act="killall">End all ${Number(p.instanceCount)}</button>`
-             : '<button class="danger" data-act="kill">End process</button>'}
-      <div class="ctx-sep"></div>`}
-    <button data-act="open">Open file location</button>
-    <button data-act="search">Search online</button>
-    <div class="ctx-msg" id="proc-msg"></div>`;
-  procMenu.hidden = false;
-  const r = procMenu.getBoundingClientRect();
-  procMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
-  procMenu.style.top  = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
-
-  procMenu.querySelectorAll('button').forEach(btn => btn.addEventListener('click', async () => {
-    const msg = document.getElementById('proc-msg');
-    const act = btn.dataset.act;
-    // Ending a process loses its unsaved work, so it takes a second click.
-    if ((act === 'kill' || act === 'killall') && !btn.classList.contains('confirm')) {
-      btn.classList.add('confirm');
-      btn.textContent = act === 'kill' ? `Click again to end ${p.name}` : `Click again to end all ${p.instanceCount}`;
-      return;
-    }
-    try {
-      let result = '';
-      if (act === 'kill')    result = await host().KillProcess(p.pid, p.name);
-      if (act === 'killall') result = await host().KillProcessGroup(p.name);
-      if (act === 'open')    result = await host().OpenProcessLocation(p.pid);
-      if (act === 'search')  await host().SearchProcessOnline(p.name);
-      if (result) msg.textContent = result; else closeProcMenu();
-    } catch(e) { msg.textContent = 'Unavailable: ' + e; }
-  }));
-}
-
-// The rows re-sort on every update, so remember which process was under the pointer when it went down.
-let pressedProc = null;
-document.getElementById('proc-tbody').addEventListener('pointerdown', e => {
-  const row = e.target.closest('tr[data-i]');
-  pressedProc = row ? lastProcs[Number(row.dataset.i)] : null;
-});
-document.getElementById('proc-tbody').addEventListener('click', onProcRow);
-document.getElementById('proc-tbody').addEventListener('contextmenu', onProcRow);
-function onProcRow(e) {
-  const row = e.target.closest('tr[data-i]');
-  if (!row) return;
-  e.preventDefault();
-  const p = pressedProc || lastProcs[Number(row.dataset.i)];
-  pressedProc = null;
-  if (p) openProcMenu({ ...p }, e.clientX, e.clientY);
-}
-document.addEventListener('mousedown', e => { if (!procMenu.hidden && !procMenu.contains(e.target)) closeProcMenu(); });
-window.addEventListener('blur', closeProcMenu);
-
-// ── C# bridge ────────────────────────────────────────────────────────────────
-// Method names match the C# CornBridge class. Throws when the page is opened outside
-// CornWatch; callers catch and report.
-function host() { return window.chrome.webview.hostObjects.cornBridge; }
-
-async function exportSnapshot() {
-  try { alert(await host().ExportSnapshot()); }
-  catch(e) { alert('Export unavailable: ' + e); }
-}
-
-async function exportPng() {
-  try { await host().ExportPng(); }
-  catch(e) { alert('PNG export unavailable: ' + e); }
-}
-
-async function toggleStartup() {
-  try {
-    await host().SetStartupEnabled(!(await host().GetStartupEnabled()));
-    await refreshStartupBtn();
-  } catch(e) { alert('Could not change startup: ' + e); }
-}
-
-async function refreshStartupBtn() {
-  try {
-    const enabled = await host().GetStartupEnabled();
-    const btn = document.getElementById('startup-btn');
-    btn.textContent = 'Startup: ' + (enabled ? 'ON' : 'OFF');
-    btn.style.color = enabled ? 'var(--green)' : 'var(--muted)';
-  } catch(e) { console.warn('bridge unavailable', e); }
-}
-
-// ── 24h health history ───────────────────────────────────────────────────────
-// entries: [{ timestamp, score, alertCount }], one per minute, oldest first.
-function renderHistory(entries) {
-  const svg = document.getElementById('history-svg');
-  const caption = document.getElementById('history-caption');
-  if (!entries || entries.length < 2) { svg.innerHTML = ''; caption.textContent = 'Collecting data…'; return; }
-
-  const W = 240, H = 44, DAY = 86400000, now = Date.now();
-  const x = t => Math.max(0, W - (now - t) / DAY * W);
-  const y = v => H - 2 - (Math.max(0, Math.min(100, v)) / 100) * (H - 4);
-  // Break the line where the app wasn't running, instead of drawing across the gap, and start a
-  // new piece where the colour changes, so one bad minute doesn't paint the whole day red.
-  // The line into and out of a dip takes the dip's colour.
-  const segments = []; let prev = null, prevScore = 0;
-  for (const e of entries) {
-    const t = new Date(e.timestamp).getTime(), color = scoreColor(e.score);
-    const pt = `${x(t).toFixed(1)},${y(e.score).toFixed(1)}`;
-    const last = segments[segments.length - 1];
-    if (prev === null || t - prev > 150000) segments.push({ color, pts:[pt] });
-    else if (last.color === color) last.pts.push(pt);
-    else if (e.score < prevScore) segments.push({ color, pts:[last.pts[last.pts.length - 1], pt] });
-    else { last.pts.push(pt); segments.push({ color, pts:[pt] }); }
-    prev = t; prevScore = e.score;
-  }
-  const scores = entries.map(e => e.score);
-  const min = Math.min(...scores), avg = scores.reduce((a,b) => a + b, 0) / scores.length;
-  // Safe: only numbers are interpolated.
-  svg.innerHTML = segments.map(({ color, pts }) => pts.length > 1
-    ? `<polyline class="spark-path" points="${pts.join(' ')}" stroke="${color}"/>`
-    : `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="1" fill="${color}"/>`).join('');
-  const mins = entries.length, span = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
-  caption.textContent = `avg ${avg.toFixed(0)} · low ${min} · ${span} recorded`;
-}
-
-async function refreshHistory() {
-  try { renderHistory(JSON.parse(await host().GetHealthHistory())); }
-  catch(e) { console.warn('history unavailable', e); }
-}
-
-// ── Settings dialog ──────────────────────────────────────────────────────────
-const THRESHOLDS = [
-  ['CPU usage %',  'cpuWarnPercent',     'cpuCritPercent'],
-  ['CPU temp °C',  'cpuWarnTempC',       'cpuCritTempC'],
-  ['RAM usage %',  'ramWarnPercent',     'ramCritPercent'],
-  ['Disk usage %', 'diskWarnPercent',    'diskCritPercent'],
-  ['GPU temp °C',  'gpuWarnTempC',       'gpuCritTempC'],
-  ['VRAM usage %', 'gpuVramWarnPercent', 'gpuVramCritPercent'],
-];
-const TOGGLES = [
-  ['Notify on critical alerts',  'notifyOnCritical'],
-  ['Start minimized to tray',    'startMinimized'],
-];
-// Same texts as OptionCard.cs, which the start-up window uses.
-const ONLINE_FEATURES = [
-  ['checkForUpdates', 'Check online for updates',
-   "Asks GitHub at launch whether a newer version is out. Nothing is downloaded. GitHub sees your IP address and this app's version."],
-  ['discordRichPresence', 'Discord Rich Presence',
-   "Shows CornWatch, its version, how long it's been open and a link to our website on your Discord profile. Never your readings or PC details."],
-];
-const DISCORD_NOTES = {
-  notConfigured: ['Not available in this version yet. Your choice is saved.', 'var(--amber)'],
-  waiting:       ['Waiting for the Discord app to open', 'var(--dim)'],
-  connected:     ['✔ Showing on Discord', 'var(--green)'],
-  rejected:      ['✘ Discord refused the connection. See the session log.', 'var(--red)'],
-};
-const OVERLAY_CORNERS = [['TopLeft','Top left'], ['TopRight','Top right'], ['BottomLeft','Bottom left'], ['BottomRight','Bottom right']];
-let loadedSettings = null;
-
-function fillSettings(cfg) {
-  loadedSettings = cfg;
-  // Safe: labels and keys are the constants above; values are numbers/booleans.
-  const num = k => `<input type="number" id="set-${k}" value="${Number(cfg[k])}" min="1" step="1">`;
-  document.getElementById('settings-fields').innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:7px">
-      <div class="opt-group">// ONLINE FEATURES</div>
-      ${ONLINE_FEATURES.map(([k, title, desc]) => `<label class="opt-card switch">
-        <div class="opt-text"><div class="opt-title">${title}</div><div class="opt-desc">${desc}</div><div class="opt-note" id="note-${k}"></div></div>
-        <input type="checkbox" id="set-${k}" ${cfg[k] ? 'checked' : ''}></label>`).join('')}
-      <div class="opt-group">// VERSION</div>
-      <div class="opt-card">
-        <div class="opt-text"><div class="opt-title" id="version-title">CornWatch</div>
-          <div class="opt-desc">Checks GitHub once, whether or not the switch above is on.</div><div class="opt-note" id="note-version"></div></div>
-        <button onclick="checkForUpdateNow()" class="ctrl-btn" id="check-now-btn">↺ Check Now</button>
-        <button onclick="host().OpenReleases()" class="ctrl-btn">⬇ Releases ↗</button>
-      </div>
-      <div class="opt-group">// PRIVACY</div>
-      <div class="opt-card">
-        <div class="opt-text"><div class="opt-title">Privacy policy</div><div class="opt-desc">What the app does and doesn't share.</div></div>
-        <button onclick="host().ShowPrivacyPolicy()" class="ctrl-btn">View</button>
-      </div>
-      <div class="opt-group">// MONITORING</div>
-      <div class="set-group">General</div>
-      <div class="set-row single"><span>Poll interval (ms, 250–30000)</span>
-        <input type="number" id="set-pollIntervalMs" value="${Number(cfg.pollIntervalMs)}" min="250" max="30000" step="250"></div>
-      <div class="set-row single"><span>Usage alerts after (s, 0 = at once)</span>
-        <input type="number" id="set-alertSustainSeconds" value="${Number(cfg.alertSustainSeconds)}" min="0" max="600" step="5"></div>
-      ${TOGGLES.map(([label, k]) => `<div class="set-row single"><span>${label}</span>
-        <input type="checkbox" id="set-${k}" ${cfg[k] ? 'checked' : ''}></div>`).join('')}
-      <div class="set-group">Overlay</div>
-      <div class="set-row single"><span>Show in-game overlay (Ctrl+Alt+O)</span>
-        <input type="checkbox" id="set-overlayEnabled" ${cfg.overlayEnabled ? 'checked' : ''}></div>
-      <div class="set-row single"><span>Corner (main monitor)</span>
-        <select id="set-overlayCorner">${OVERLAY_CORNERS.map(([v, label]) =>
-          `<option value="${v}" ${cfg.overlayCorner === v ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
-      <div class="set-row single"><span>Opacity % (30–100)</span>
-        <input type="number" id="set-overlayOpacityPercent" value="${Number(cfg.overlayOpacityPercent)}" min="30" max="100" step="5"></div>
-      <div class="set-group">Alert thresholds</div>
-      <div class="set-row set-head"><span></span><span>Warning</span><span>Critical</span></div>
-      ${THRESHOLDS.map(([label, w, c]) => `<div class="set-row"><span>${label}</span>${num(w)}${num(c)}</div>`).join('')}
-    </div>`;
-}
-
-function setNote(id, text, color) {
-  const note = document.getElementById('note-' + id);
-  if (!note) return;
-  note.textContent = text;
-  note.style.color = color;
-}
-
-// Live while Settings is open: Discord may be opened or closed meanwhile.
-let discordNoteTimer = 0;
-async function refreshDiscordNote() {
-  const box = document.getElementById('set-discordRichPresence');
-  if (!box) return;
-  if (box.checked !== loadedSettings.discordRichPresence) { setNote('discordRichPresence', 'Press Save to apply', 'var(--dim)'); return; }
-  try { setNote('discordRichPresence', ...(DISCORD_NOTES[await host().GetDiscordState()] ?? ['', ''])); }
-  catch(e) { console.warn('bridge unavailable', e); }
-}
-
-async function checkForUpdateNow() {
-  document.getElementById('check-now-btn').disabled = true;
-  setNote('version', '⏳ Checking GitHub…', 'var(--amber)');
-  try { await host().CheckForUpdateNow(); }
-  catch(e) { window.cornWatch.onUpdateChecked({ ok:false }); }
-}
-
-window.cornWatch.onUpdateChecked = r => {
-  const btn = document.getElementById('check-now-btn');
-  if (!btn) return;
-  btn.disabled = false;
-  if (!r.ok) setNote('version', "✘ Couldn't reach GitHub. Check your connection and try again.", 'var(--red)');
-  else if (r.isNewer) setNote('version', `⬆ ${r.tag} is available. You have ${document.getElementById('app-version').textContent}.`, 'var(--accent)');
-  else setNote('version', '✔ You have the latest version', 'var(--green)');
-};
-
-async function openSettings() {
-  try {
-    fillSettings(JSON.parse(await host().GetSettings()));
-    document.getElementById('version-title').textContent = 'CornWatch ' + document.getElementById('app-version').textContent;
-    document.getElementById('set-discordRichPresence').addEventListener('change', refreshDiscordNote);
-    clearInterval(discordNoteTimer);
-    discordNoteTimer = setInterval(refreshDiscordNote, 1000);
-    refreshDiscordNote();
-    document.getElementById('settings-error').textContent = '';
-    document.getElementById('settings-overlay').classList.add('open');
-  } catch(e) { alert('Settings unavailable: ' + e); }
-}
-
-function closeSettings() {
-  clearInterval(discordNoteTimer);
-  document.getElementById('settings-overlay').classList.remove('open');
-}
-
-async function saveSettings() {
-  const err = document.getElementById('settings-error');
-  // A blank (or half-typed) number box reads as NaN, not 0, so the checks below reject it.
-  const read = k => { const v = document.getElementById('set-' + k).value.trim(); return v === '' ? NaN : Number(v); };
-  // What the dialog holds now; validated before anything is sent.
-  const edited = {};
-  edited.pollIntervalMs = Math.round(read('pollIntervalMs'));
-  edited.alertSustainSeconds = Math.round(read('alertSustainSeconds'));
-  for (const [k] of ONLINE_FEATURES) edited[k] = document.getElementById('set-' + k).checked;
-  for (const [, k] of TOGGLES) edited[k] = document.getElementById('set-' + k).checked;
-  for (const [label, w, c] of THRESHOLDS) {
-    edited[w] = read(w); edited[c] = read(c);
-    if (!(edited[w] > 0) || !(edited[c] > 0)) { err.textContent = `${label}: enter a number above 0.`; return; }
-    if (edited[w] > edited[c]) { err.textContent = `${label}: warning must not exceed critical.`; return; }
-  }
-  if (!(edited.pollIntervalMs >= 250 && edited.pollIntervalMs <= 30000)) { err.textContent = 'Poll interval must be 250–30000 ms.'; return; }
-  if (!(edited.alertSustainSeconds >= 0 && edited.alertSustainSeconds <= 600)) { err.textContent = 'Usage alert delay must be 0–600 s.'; return; }
-  edited.overlayEnabled = document.getElementById('set-overlayEnabled').checked;
-  edited.overlayCorner = document.getElementById('set-overlayCorner').value;
-  edited.overlayOpacityPercent = Math.round(read('overlayOpacityPercent'));
-  if (!(edited.overlayOpacityPercent >= 30 && edited.overlayOpacityPercent <= 100)) { err.textContent = 'Overlay opacity must be 30–100%.'; return; }
-  try {
-    // Start from the settings as they are now, not as they were when the dialog opened, and
-    // apply only the fields changed in it, so e.g. a Ctrl+Alt+O toggle made meanwhile survives.
-    const cfg = JSON.parse(await host().GetSettings());
-    for (const [k, v] of Object.entries(edited)) if (v !== loadedSettings[k]) cfg[k] = v;
-    applyThresholds(JSON.parse(await host().SaveSettings(JSON.stringify(cfg))));
-    closeSettings();
-  } catch(e) { err.textContent = 'Could not save: ' + e; }
-}
-
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSettings(); closeProcMenu(); } });
-
-function updateProcessTable(procs) {
-  const tbody = document.getElementById('proc-tbody');
-  if (!tbody) return;
-  if (!procs?.length) return; // keep "Sampling..." row until first data
-  lastProcs = procs;
-  // Rows are kept and updated in place. Replacing them every tick dropped any click whose press
-  // and release fell on either side of an update.
-  if (tbody.querySelectorAll('tr[data-i]').length !== procs.length) {
-    // Safe: only the row number is interpolated.
-    tbody.innerHTML = procs.map((_, i) => `<tr data-i="${i}">
-      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>
-      <td style="white-space:nowrap"><span class="proc-bar"></span> <span></span></td>
-      <td style="color:var(--dim);white-space:nowrap"></td>
-    </tr>`).join('');
-  }
-  procs.forEach((p, i) => {
-    const [nameCell, cpuCell, memCell] = tbody.rows[i].cells;
-    const [bar, pct] = cpuCell.children;
-    const cpu = Math.min(100, p.cpuPercent || 0), color = cpuColor(cpu);
-    // Safe: textContent / title, never innerHTML, for the process name.
-    nameCell.textContent = p.instanceCount > 1 ? `${p.name} (${p.instanceCount})` : p.name;
-    nameCell.title = `${p.name} · PID ${p.pid} — click for actions`;
-    bar.style.width = Math.max(2, Math.round(cpu * 0.4)) + 'px';
-    bar.style.background = pct.style.color = color;
-    pct.textContent = cpu.toFixed(1) + '%';
-    memCell.textContent = (p.ramBytes / 1048576).toFixed(0) + ' MB';
-  });
-}
-
-async function showSensorDump() {
-  try {
-    const dump = await host().GetGpuSensorDump();
-    const w = window.open('', '_blank', 'width=700,height=500');
-    // Safe: dump is plain diagnostic text from C# — escape it before writing.
-    const pre = w.document.createElement('pre');
-    pre.style.cssText = 'background:#142018;color:#f6c445;font-family:monospace;font-size:12px;padding:16px;white-space:pre-wrap';
-    pre.textContent = dump || 'No GPU information available.';
-    w.document.title = 'CornWatch — GPU / sensor debug';
-    w.document.body.style.cssText = 'margin:0;background:#142018';
-    w.document.body.appendChild(pre);
-  } catch(e) { alert('Bridge unavailable: ' + e); }
-}
-
-window.addEventListener('resize', drawNetChart);
-// Moving the window to a monitor with a different scale changes devicePixelRatio
-// without necessarily resizing the page — redraw when it does.
-(function watchPixelRatio() {
-  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
-    .addEventListener('change', () => { drawNetChart(); watchPixelRatio(); }, { once: true });
-})();
-drawNetChart();
-refreshStartupBtn();
-(async () => {
-  try { applyThresholds(JSON.parse(await host().GetSettings())); }
-  catch(e) { console.warn('settings unavailable', e); }
-})();
-refreshHistory();
-setInterval(refreshHistory, 60000);
-(async () => {
-  try { document.getElementById('app-version').textContent = 'v' + await host().GetVersion(); }
-  catch(e) { console.warn('bridge unavailable', e); }
-})();
-</script>
-</body>
+	<head>
+	<meta charset="UTF-8">
+	<title>CornWatch</title>
+	<style>
+	  :root {
+	    /* Corn Systems palette — keep in sync with Theme.cs and the JS COLORS table below. */
+	    --bg:#142018; --bg2:#1a2a1f; --bg3:#223629;
+	    --dusk:#1b1545; --dusk-line:#3a3080;
+	    --border:#2f4636; --border2:#466251;
+	    --accent:#f6c445; --accent-hover:#eef0dc; --sky:#b9a8ff;
+	    --green:#22c55e; --amber:#f0a35e; --red:#f87171;
+	    --text:#eef0dc; --dim:#b8c3ad; --muted:#8e9c87;
+	    --font:'Courier New','Consolas',monospace;
+	  }
+	  * { box-sizing:border-box; margin:0; padding:0; }
+	  html,body { width:100%; height:100%; background:var(--bg); color:var(--text); font-family:var(--font); overflow:hidden; }
+
+	  #root { display:grid; grid-template-rows:48px 1fr; height:100vh; }
+
+	  header {
+	    display:flex; align-items:center; gap:14px; padding:0 20px;
+	    background:var(--dusk); border-bottom:1px solid var(--dusk-line); border-left:3px solid var(--accent);
+	  }
+	  .logo { font-size:20px; }
+	  .app-title { font-size:13px; letter-spacing:.12em; color:var(--accent); font-weight:bold; text-transform:uppercase; }
+	  .header-right { margin-left:auto; flex-shrink:0; display:flex; align-items:center; gap:16px; font-size:11px; color:var(--muted); }
+	  #health-badge {
+	    display:flex; align-items:center; gap:6px; padding:4px 10px;
+	    border-radius:20px; background:var(--bg3); border:1px solid var(--border);
+	    font-size:12px; font-weight:bold; letter-spacing:.05em; transition:color .4s;
+	  }
+	  #health-badge .dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 2s ease-in-out infinite; }
+	  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+	  /* ── Dashboard grid: 4 columns, 2 rows ── */
+	  #dashboard {
+	    display:grid;
+	    grid-template-columns: 1fr 1fr 1fr 260px;
+	    grid-template-rows: 1fr 1fr;
+	    gap:1px; background:var(--border); overflow:hidden;
+	  }
+
+	  .card {
+	    background:var(--bg); padding:16px 18px;
+	    display:flex; flex-direction:column; gap:10px; overflow:hidden; position:relative;
+	  }
+	  .card-label { font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+	  .card-sub { font-size:11px; color:var(--muted); }
+
+	  /* ── Gauge ring ── */
+	  .gauge-wrap { position:relative; width:100%; flex:1; display:flex; align-items:center; justify-content:center; }
+	  .gauge-svg { width:100%; max-width:130px; }
+	  .gauge-center { position:absolute; text-align:center; pointer-events:none; }
+	  .gauge-pct { font-size:20px; font-weight:bold; }
+	  .gauge-unit { font-size:10px; color:var(--muted); }
+	  .ring-bg { fill:none; stroke:var(--bg3); }
+	  .ring-fg { fill:none; stroke-linecap:round; transition:stroke-dashoffset .6s ease, stroke .4s; }
+
+	  /* ── CPU heatmap ── */
+	  #cpu-heatmap { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; align-content:start; }
+	  #cpu-heatmap.dense { grid-template-columns:repeat(6,1fr); gap:3px; }
+	  .scroll-col { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--bg3) transparent; }
+	  .core-cell { aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--dim); transition:background .4s; }
+
+	  /* ── Disk bars ── */
+	  .disk-row { display:flex; flex-direction:column; gap:3px; }
+	  .disk-header { display:flex; justify-content:space-between; gap:8px; font-size:11px; }
+	  .disk-bar-wrap { height:6px; background:var(--bg3); border-radius:3px; overflow:hidden; }
+	  .disk-bar { height:100%; border-radius:3px; transition:width .6s ease, background .4s; }
+
+	  /* ── GPU card ── */
+	  .gpu-stat-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; }
+	  .gpu-stat-label { color:var(--muted); font-size:11px; letter-spacing:.06em; }
+	  .gpu-stat-val { font-weight:bold; transition:color .4s; }
+	  .gpu-bar-wrap { height:4px; background:var(--bg3); border-radius:2px; overflow:hidden; margin-top:2px; }
+	  .gpu-bar { height:100%; border-radius:2px; transition:width .6s ease, background .4s; }
+	  .gpu-name { font-size:11px; flex-shrink:0; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+	  .ctrl-btn {
+	    flex:1; background:var(--bg3); border:1px solid var(--border2);
+	    color:var(--dim); padding:9px 8px; border-radius:8px; cursor:pointer;
+	    font-size:11px; font-family:inherit; letter-spacing:.05em;
+	    transition:background .2s;
+	  }
+	  .ctrl-btn:hover { background:var(--border); color:var(--text); }
+	  .ctrl-btn.primary { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:bold; }
+	  .ctrl-btn.primary:hover { background:var(--accent-hover); color:var(--bg); }
+
+	  /* ── Alerts ── */
+	  #alerts-card { grid-column:4; grid-row:1/3; }
+	  .alert-list { display:flex; flex-direction:column; gap:6px; flex:1; overflow-y:auto; }
+	  .alert-item { padding:8px 10px; border-radius:6px; border-left:3px solid var(--green); background:var(--bg3); font-size:11px; line-height:1.5; }
+	  .alert-item.warning { border-color:var(--amber); }
+	  .alert-item.critical { border-color:var(--red); background:rgba(248,113,113,.10); }
+	  .alert-cat { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+	  .no-alerts { font-size:12px; color:var(--green); opacity:.8; text-align:center; margin-top:20px; }
+
+	  /* ── Sparkline ── */
+	  .sparkline { width:100%; height:28px; }
+	  .spark-path { fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+
+	  /* ── Process / bottom row ── */
+	  #proc-card { grid-column:1/4; }
+	  #bottom-row { display:grid; flex:1; min-height:0; gap:24px; grid-template-rows:minmax(0,1fr);
+	                grid-template-columns:170px minmax(140px,1fr) minmax(190px,1fr) minmax(250px,1.2fr); }
+	  #bottom-row > div { min-width:0; min-height:0; }
+	  #procs-col { overflow:hidden; display:flex; flex-direction:column; }
+	  .proc-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed; }
+	  .proc-table th { color:var(--muted); text-align:left; padding:0 8px 4px 0; font-weight:normal; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+	  .proc-table td { padding:3px 8px 3px 0; border-top:1px solid var(--border); }
+	  .proc-bar { display:inline-block; height:4px; border-radius:2px; background:var(--green); vertical-align:middle; transition:width .4s; }
+
+	  .proc-table tbody tr { cursor:pointer; }
+	  .proc-table tbody tr:hover td { background:var(--bg3); }
+
+	  /* ── Process row menu ── */
+	  .ctx-menu { position:fixed; z-index:20; width:230px; background:var(--bg2); border:1px solid var(--border2); border-radius:8px;
+	              padding:4px; box-shadow:0 10px 28px rgba(0,0,0,.55); display:flex; flex-direction:column; }
+	  .ctx-menu[hidden] { display:none; }
+	  .ctx-menu button { text-align:left; background:none; border:0; color:var(--text); font-family:inherit; font-size:11px;
+	                     padding:7px 10px; border-radius:5px; cursor:pointer; }
+	  .ctx-menu button:hover { background:var(--bg3); color:var(--accent); }
+	  .ctx-menu button.danger { color:var(--red); }
+	  .ctx-menu button.danger.confirm { background:rgba(248,113,113,.15); }
+	  .ctx-title { font-size:11px; color:var(--muted); padding:6px 10px 4px; letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+	  .ctx-sep { height:1px; background:var(--border); margin:3px 6px; }
+	  .ctx-msg { font-size:11px; line-height:1.5; color:var(--amber); padding:4px 10px 6px; }
+	  .ctx-msg:empty { display:none; }
+
+	  /* ── Drive health ── */
+	  .drive-row { display:flex; flex-direction:column; gap:1px; font-size:11px; }
+	  .drive-head { display:flex; justify-content:space-between; gap:8px; }
+	  .drive-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+	  .drive-meta { font-size:10px; color:var(--muted); }
+	  .kind-badge { font-size:10px; letter-spacing:.08em; color:var(--dim); border:1px solid var(--border2); border-radius:3px; padding:0 3px; margin-right:4px; }
+
+	  /* ── Battery ── */
+	  #battery-wrap { border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:5px; }
+	  #battery-wrap[hidden] { display:none; }
+
+	  /* ── 24h health history ── */
+	  #history-wrap { border-top:1px solid var(--border); padding-top:8px; display:flex; flex-direction:column; gap:4px; }
+	  #history-svg { width:100%; height:44px; }
+	  #history-caption { font-size:10px; color:var(--muted); }
+
+	  /* ── Settings dialog ── */
+	  #settings-overlay { position:fixed; inset:0; background:rgba(20,32,24,.75); display:none; align-items:center; justify-content:center; z-index:10; }
+	  #settings-overlay.open { display:flex; }
+	  #settings-panel { background:var(--bg); border:1px solid var(--border2); border-radius:10px; padding:20px 22px; width:560px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
+	  #settings-panel h2 { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
+	  .set-group { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+	  .set-row { display:grid; grid-template-columns:1fr 78px 78px; gap:8px; align-items:center; font-size:11px; }
+	  .set-row.single { grid-template-columns:1fr 164px; }
+	  .set-row input[type=number] { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
+	  .set-row input[type=checkbox] { justify-self:end; width:15px; height:15px; accent-color:var(--accent); }
+	  .set-row select { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:inherit; font-size:11px; padding:5px 6px; }
+	  .set-head { color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+	  /* Stays in view while the panel scrolls */
+	  #settings-actions { display:flex; gap:6px; position:sticky; bottom:-20px; background:var(--bg); padding:10px 0 20px; margin-bottom:-20px; }
+	  .opt-group { font-size:12px; font-weight:bold; color:var(--accent); border-bottom:1px solid var(--border); padding-bottom:7px; margin-top:6px; }
+	  .opt-card { display:flex; align-items:center; gap:12px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid var(--accent); padding:10px 14px 11px 13px; }
+	  .opt-card.switch { border-left-color:var(--border); }
+	  .opt-card.switch:has(input:checked) { border-left-color:var(--green); }
+	  .opt-text { flex:1; min-width:0; }
+	  .opt-title { font-size:13px; font-weight:bold; }
+	  .opt-desc, .opt-note { font-family:'Segoe UI',sans-serif; font-size:13px; line-height:1.4; color:var(--dim); margin-top:3px; }
+	  .opt-note { font-size:12px; }
+	  .opt-note:empty { display:none; }
+	  .opt-card .ctrl-btn { flex:none; font-family:'Segoe UI',sans-serif; font-size:12px; letter-spacing:0; color:var(--text); border-radius:0; padding:7px 14px; }
+	  .opt-card input[type=checkbox] { appearance:none; flex:none; width:40px; height:20px; border-radius:10px; background:var(--border2); position:relative; cursor:pointer; }
+	  .opt-card input[type=checkbox]::after { content:''; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--text); }
+	  .opt-card input[type=checkbox]:checked { background:var(--accent); }
+	  .opt-card input[type=checkbox]:checked::after { left:23px; background:#1d1705; }
+	  .opt-card input[type=checkbox]:focus-visible { outline:1px solid var(--text); outline-offset:2px; }
+	  .settings-btn { background:var(--text); color:#1d1705; border:0; padding:7px 14px; font-family:inherit; font-size:12px; font-weight:bold; cursor:pointer; }
+	  .settings-btn:hover { background:var(--accent); }
+	  #settings-error { color:var(--red); font-size:11px; min-height:14px; }
+
+	  /* ── GPU selector (only shown with more than one GPU) ── */
+	  #gpu-tabs { display:none; gap:4px; }
+	  #gpu-tabs.multi { display:flex; }
+	  .gpu-tab { flex:1; min-width:0; background:var(--bg3); border:1px solid var(--border); color:var(--muted); border-radius:6px; padding:4px 6px; font-family:inherit; font-size:10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+	  .gpu-tab.active { border-color:var(--accent); color:var(--accent); }
+
+	  /* ── Small windows (the minimum is 960×640) ── */
+	  /* Too narrow for four columns: the network chart moves under the CPU cores. */
+	  @media (max-width:1180px) {
+	    #bottom-row { gap:8px 18px; grid-template-rows:minmax(0,1fr) auto;
+	                  grid-template-columns:180px minmax(0,1fr) minmax(240px,1.25fr);
+	                  grid-template-areas:"cores disk procs" "net disk procs"; }
+	    #cores-col { grid-area:cores; }
+	    #net-col   { grid-area:net; }
+	    #disk-col  { grid-area:disk; }
+	    #procs-col { grid-area:procs; }
+	    #cpu-heatmap, #cpu-heatmap.dense { grid-template-columns:repeat(8,1fr); gap:3px; }
+	    #net-canvas { height:44px !important; }
+	  }
+	  @media (max-height:700px) {
+	    .card { padding:11px 14px; gap:7px; }
+	  }
+	</style>
+	</head>
+	<body>
+	<div id="root">
+
+	  <header>
+	    <span class="logo">🌽</span>
+	    <span class="app-title">CornWatch</span>
+	    <span style="font-size:11px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="cpu-name">—</span>
+	    <div class="header-right">
+	      <span id="app-version"></span>
+	      <span id="uptime" title="System uptime"></span>
+	      <span id="timestamp">—</span>
+	      <div id="health-badge"><span class="dot"></span><span id="health-val">—</span></div>
+	      <button onclick="openSettings()" class="settings-btn">⚙ SETTINGS</button>
+	    </div>
+	  </header>
+
+	  <div id="dashboard">
+
+	    <!-- CPU -->
+	    <div class="card">
+	      <span class="card-label">CPU Usage</span>
+	      <div class="gauge-wrap">
+	        <svg class="gauge-svg" viewBox="0 0 100 100">
+	          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
+	          <circle id="cpu-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
+	            stroke="#22c55e" stroke-dasharray="238.76" stroke-dashoffset="238.76"
+	            transform="rotate(-90 50 50)"/>
+	        </svg>
+	        <div class="gauge-center">
+	          <div class="gauge-pct" id="cpu-pct">0%</div>
+	          <div class="gauge-unit">total</div>
+	        </div>
+	      </div>
+	      <svg class="sparkline" id="cpu-spark" viewBox="0 0 200 28" preserveAspectRatio="none"></svg>
+	      <div class="card-sub" id="cpu-temp">Temp: —</div>
+	    </div>
+
+	    <!-- RAM -->
+	    <div class="card">
+	      <span class="card-label">Memory</span>
+	      <div class="gauge-wrap">
+	        <svg class="gauge-svg" viewBox="0 0 100 100">
+	          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
+	          <circle id="ram-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
+	            stroke="#22c55e" stroke-dasharray="238.76" stroke-dashoffset="238.76"
+	            transform="rotate(-90 50 50)"/>
+	        </svg>
+	        <div class="gauge-center">
+	          <div class="gauge-pct" id="ram-pct">0%</div>
+	          <div class="gauge-unit">used</div>
+	        </div>
+	      </div>
+	      <svg class="sparkline" id="ram-spark" viewBox="0 0 200 28" preserveAspectRatio="none"></svg>
+	      <div class="card-sub" id="ram-gb">— / — GB</div>
+	    </div>
+
+	    <!-- GPU -->
+	    <div class="card" id="gpu-card">
+	      <span class="card-label">GPU</span>
+	      <div id="gpu-tabs"></div>
+	      <div class="gpu-name" id="gpu-name">Detecting...</div>
+
+	      <div class="gauge-wrap" style="flex:unset;height:80px">
+	        <svg class="gauge-svg" viewBox="0 0 100 100" style="max-width:80px">
+	          <circle class="ring-bg" cx="50" cy="50" r="38" stroke-width="7"/>
+	          <circle id="gpu-ring" class="ring-fg" cx="50" cy="50" r="38" stroke-width="7"
+	            stroke="#b9a8ff" stroke-dasharray="238.76" stroke-dashoffset="238.76"
+	            transform="rotate(-90 50 50)"/>
+	        </svg>
+	        <div class="gauge-center" style="position:relative;margin-left:8px;text-align:left">
+	          <div style="font-size:22px;font-weight:bold" id="gpu-pct">0%</div>
+	          <div style="font-size:10px;color:var(--muted)">GPU load</div>
+	        </div>
+	      </div>
+
+	      <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+
+	        <div class="gpu-stat-row">
+	          <span class="gpu-stat-label">TEMP</span>
+	          <span class="gpu-stat-val" id="gpu-temp">—</span>
+	        </div>
+
+	        <div>
+	          <div class="gpu-stat-row">
+	            <span class="gpu-stat-label">VRAM</span>
+	            <span class="gpu-stat-val" id="gpu-vram">—</span>
+	          </div>
+	          <div class="gpu-bar-wrap">
+	            <div class="gpu-bar" id="gpu-vram-bar" style="width:0%;background:var(--sky)"></div>
+	          </div>
+	        </div>
+
+	        <div class="gpu-stat-row">
+	          <span class="gpu-stat-label">FAN</span>
+	          <span class="gpu-stat-val" id="gpu-fan">—</span>
+	        </div>
+
+	        <div class="gpu-stat-row">
+	          <span class="gpu-stat-label">COMPUTE</span>
+	          <span class="gpu-stat-val" id="gpu-compute">—</span>
+	        </div>
+
+	        <div class="gpu-stat-row">
+	          <span class="gpu-stat-label">POWER</span>
+	          <span class="gpu-stat-val" id="gpu-power">—</span>
+	        </div>
+	      </div>
+	    </div>
+
+	    <!-- Alerts (spans both rows) -->
+	    <div class="card" id="alerts-card">
+	      <span class="card-label">Health Alerts</span>
+	      <div class="alert-list" id="alert-list">
+	        <div class="no-alerts">All systems nominal</div>
+	      </div>
+	      <div id="battery-wrap" hidden>
+	        <span class="card-label">Battery</span>
+	        <div class="disk-header"><span id="bat-state">—</span><span id="bat-pct" style="font-weight:bold">—</span></div>
+	        <div class="disk-bar-wrap"><div class="disk-bar" id="bat-bar" style="width:0%"></div></div>
+	        <div class="card-sub" id="bat-detail" style="font-size:10px"></div>
+	      </div>
+	      <div id="history-wrap">
+	        <span class="card-label">Health · last 24h</span>
+	        <svg id="history-svg" viewBox="0 0 240 44" preserveAspectRatio="none"></svg>
+	        <div id="history-caption">Collecting data…</div>
+	      </div>
+	      <div style="display:flex;flex-direction:column;gap:6px">
+	        <div style="display:flex;gap:6px">
+	          <button onclick="host().OpenProcessManager()"  class="ctrl-btn">Task Manager</button>
+	          <button onclick="host().OpenResourceMonitor()" class="ctrl-btn">Res Monitor</button>
+	        </div>
+	        <div style="display:flex;gap:6px">
+	          <button onclick="exportSnapshot()" class="ctrl-btn">Export JSON</button>
+	          <button onclick="exportPng()"      class="ctrl-btn">Export PNG</button>
+	        </div>
+	        <div style="display:flex;gap:6px">
+	          <button onclick="toggleStartup()" class="ctrl-btn" id="startup-btn">Startup: ...</button>
+	        </div>
+	        <button onclick="showSensorDump()" class="ctrl-btn" style="font-size:10px;padding:5px 8px">GPU / Sensor Debug</button>
+	      </div>
+	    </div>
+
+	    <!-- Bottom row: cores + net + disk + processes -->
+	    <div class="card" id="proc-card" style="gap:8px">
+	      <div id="bottom-row">
+
+	        <div class="scroll-col" id="cores-col">
+	          <span class="card-label">CPU Cores</span>
+	          <div id="cpu-heatmap" style="margin-top:8px"></div>
+	        </div>
+
+	        <div id="net-col" style="overflow:hidden">
+	          <span class="card-label">Network</span>
+	          <div style="font-size:11px;color:var(--muted);margin:4px 0"><span style="color:var(--sky)">▲</span> <span id="net-up">0</span> Mbps &nbsp; <span style="color:var(--accent)">▼</span> <span id="net-down">0</span> Mbps</div>
+	          <canvas id="net-canvas" style="display:block;width:100%;height:60px"></canvas>
+	          <div class="card-sub" id="net-adapter" style="margin-top:4px">—</div>
+	        </div>
+
+	        <div class="scroll-col" id="disk-col" style="padding-right:4px">
+	          <span class="card-label">Disk I/O &amp; Space</span>
+	          <div style="font-size:11px;color:var(--muted);margin-top:6px">
+	            R: <span id="disk-read">0</span> MB/s &nbsp; W: <span id="disk-write">0</span> MB/s
+	          </div>
+	          <div id="disk-bars" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
+	          <div id="drive-health-wrap" style="margin-top:14px" hidden>
+	            <span class="card-label">Drive Health</span>
+	            <div id="drive-health" style="display:flex;flex-direction:column;gap:7px;margin-top:6px"></div>
+	          </div>
+	        </div>
+
+	        <div id="procs-col">
+	          <span class="card-label">Top Processes</span>
+	          <div style="flex:1;overflow-y:auto;margin-top:6px">
+	            <table class="proc-table">
+	              <thead>
+	                <tr title="Click a process for actions">
+	                  <th>Process</th>
+	                  <th style="width:92px">CPU</th>
+	                  <th style="width:70px">Mem</th>
+	                </tr>
+	              </thead>
+	              <tbody id="proc-tbody">
+	                <tr><td colspan="3" style="color:var(--muted)">Sampling...</td></tr>
+	              </tbody>
+	            </table>
+	          </div>
+	        </div>
+
+	      </div>
+	    </div>
+
+	  </div>
+	</div>
+
+	<div id="proc-menu" class="ctx-menu" hidden></div>
+
+	<div id="settings-overlay" onclick="if (event.target === this) closeSettings()">
+	  <div id="settings-panel">
+	    <h2>Settings</h2>
+	    <div id="settings-fields"></div>
+	    <div id="settings-error"></div>
+	    <div id="settings-actions">
+	      <button onclick="saveSettings()"  class="ctrl-btn primary">Save</button>
+	      <button onclick="closeSettings()" class="ctrl-btn">Cancel</button>
+	    </div>
+	  </div>
+	</div>
+
+	<script>
+	'use strict';
+
+	const HIST = 60;
+	const cpuHist = Array(HIST).fill(0);
+	const ramHist = Array(HIST).fill(0);
+	const netUp   = Array(80).fill(0);
+	const netDown = Array(80).fill(0);
+
+	const netCanvas = document.getElementById('net-canvas');
+	const netCtx    = netCanvas.getContext('2d');
+
+	// ── XSS-safe text helper ─────────────────────────────────────────────────────
+	// All user-supplied strings (process names, drive labels, adapter names) must
+	// go through esc() before they touch the DOM via innerHTML.
+	function esc(str) {
+	  const d = document.createElement('div');
+	  d.appendChild(document.createTextNode(str ?? ''));
+	  return d.innerHTML;
+	}
+
+	// ── Colour helpers ───────────────────────────────────────────────────────────
+	const COLORS = { green:'#22c55e', amber:'#f0a35e', red:'#f87171', accent:'#f6c445', sky:'#b9a8ff', bg:'#142018' };
+	// Drive temperatures [warm, hot] by drive kind: there is no drive threshold in Settings.
+	// Hard drives are rated to about 60 °C; NVMe drives run hotter and throttle around 80 °C.
+	const DRIVE_TEMPS = { HDD:[50, 60], SSD:[60, 70], NVMe:[70, 80] };
+	function driveTempColor(v, kind) {
+	  const [warm, hot] = DRIVE_TEMPS[kind] || DRIVE_TEMPS.SSD;
+	  return levelColor(v, warm, hot);
+	}
+	// Alert thresholds from Settings, so a value is coloured by the same rule that raises its alert
+	// (red above critical, amber above warning). Defaults match AppSettings until GetSettings answers.
+	let TH = {
+	  cpuWarnPercent:70, cpuCritPercent:90, cpuWarnTempC:75, cpuCritTempC:85,
+	  ramWarnPercent:80, ramCritPercent:90, diskWarnPercent:90, diskCritPercent:95,
+	  gpuWarnTempC:80, gpuCritTempC:95, gpuVramWarnPercent:85, gpuVramCritPercent:95,
+	};
+	function applyThresholds(cfg) {
+	  for (const k of Object.keys(TH)) if (Number.isFinite(cfg?.[k])) TH[k] = cfg[k];
+	}
+	function levelColor(v, warn, crit) {
+	  if (v > crit) return COLORS.red;
+	  if (v > warn) return COLORS.amber;
+	  return COLORS.green;
+	}
+	const cpuColor  = v => levelColor(v, TH.cpuWarnPercent, TH.cpuCritPercent);
+	const ramColor  = v => levelColor(v, TH.ramWarnPercent, TH.ramCritPercent);
+	const diskColor = v => levelColor(v, TH.diskWarnPercent, TH.diskCritPercent);
+	const vramColor = v => levelColor(v, TH.gpuVramWarnPercent, TH.gpuVramCritPercent);
+	const cpuTempColor = v => levelColor(v, TH.cpuWarnTempC, TH.cpuCritTempC);
+	const gpuTempColor = v => levelColor(v, TH.gpuWarnTempC, TH.gpuCritTempC);
+	// Health score (higher is better): red below 50, amber below 80.
+	function scoreColor(score) {
+	  if (score < 50) return COLORS.red;
+	  if (score < 80) return COLORS.amber;
+	  return COLORS.green;
+	}
+
+	// Idle cores stay dark; load fades in as corn gold, and a pegged core turns red.
+	function coreColor(v) {
+	  if (v > 85) return COLORS.red;
+	  return `rgba(246,196,69,${(0.08 + Math.max(0, Math.min(100, v)) / 100 * 0.85).toFixed(2)})`;
+	}
+
+	// Accepts "critical" / "Critical" / 2 — never throws on either shape.
+	function sevClass(sev) {
+	  if (typeof sev === 'number') return ['info','warning','critical'][sev] || 'info';
+	  return String(sev || 'info').toLowerCase();
+	}
+
+	function fmtUptime(s) {
+	  if (!s || s <= 0) return '';
+	  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+	  return d > 0 ? `up ${d}d ${h}h` : h > 0 ? `up ${h}h ${m}m` : `up ${m}m`;
+	}
+
+	// Dark digits once the gold (or red) behind them is bright.
+	const coreTextColor = v => v > 50 ? COLORS.bg : 'var(--dim)';
+
+	function setRing(id, pct, color) {
+	  const el = document.getElementById(id);
+	  el.style.strokeDashoffset = 238.76 - (pct / 100) * 238.76;
+	  el.style.stroke = color;
+	}
+
+	function renderSparkline(svgId, data, color) {
+	  const svg = document.getElementById(svgId);
+	  // Always 0–100 %, so the line's height means the same as the gauge above it.
+	  const W = 200, H = 28, y = v => H - 1 - Math.max(0, Math.min(100, v)) / 100 * (H - 2);
+	  const pts = data.map((v,i) => `${(i/(data.length-1)*W).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+	  // Safe: pts contains only numbers and spaces — no user strings.
+	  svg.innerHTML = `<polyline class="spark-path" points="${pts}" stroke="${color}" opacity=".6"/>`;
+	}
+
+	// The canvas backing store is sized in device pixels and drawn in CSS pixels, so the chart
+	// stays sharp at 125–200 % display scaling instead of being upscaled from 96 DPI.
+	function drawNetChart() {
+	  const dpr = window.devicePixelRatio || 1;
+	  const W = netCanvas.clientWidth || 300, H = netCanvas.clientHeight || 60;
+	  const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+	  if (netCanvas.width !== bw || netCanvas.height !== bh) { netCanvas.width = bw; netCanvas.height = bh; }
+	  netCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	  const max = Math.max(...netUp, ...netDown, 0.1);
+	  const n = netUp.length;
+	  function line(data, color) {
+	    netCtx.beginPath();
+	    data.forEach((v,i) => {
+	      const x = (i/(n-1))*W, y = H - (v/max)*H*0.9 - 4;
+	      i===0 ? netCtx.moveTo(x,y) : netCtx.lineTo(x,y);
+	    });
+	    netCtx.strokeStyle = color; netCtx.lineWidth = 1.5; netCtx.stroke();
+	  }
+	  netCtx.clearRect(0,0,W,H);
+	  line(netDown, COLORS.accent); line(netUp, COLORS.sky);
+	}
+
+	// ── GPU card ─────────────────────────────────────────────────────────────────
+	// With several GPUs the card shows one at a time; the choice is remembered.
+	// Below this it is integrated graphics, whose small memory is normally full: no alert, no colour.
+	// Same value as HealthEvaluator.VramAlertMinMb.
+	const VRAM_ALERT_MIN_MB = 1024;
+	let lastGpus = [];
+	let selectedGpu = 0;
+	try { selectedGpu = Number(localStorage.getItem('selectedGpu')) || 0; } catch(e) {}
+
+	function selectGpu(i) {
+	  selectedGpu = i;
+	  try { localStorage.setItem('selectedGpu', i); } catch(e) {}
+	  renderGpu();
+	}
+
+	function renderGpu() {
+	  const set = (id, text) => { document.getElementById(id).textContent = text; };
+	  const tabs = document.getElementById('gpu-tabs');
+	  if (selectedGpu >= lastGpus.length) selectedGpu = 0;
+	  tabs.classList.toggle('multi', lastGpus.length > 1);
+	  const tabKey = lastGpus.map(g => g.name).join('|') + '#' + selectedGpu;
+	  if (tabs.dataset.key !== tabKey) {
+	    tabs.dataset.key = tabKey;
+	    tabs.innerHTML = lastGpus.map((g, i) =>
+	      `<button class="gpu-tab${i === selectedGpu ? ' active' : ''}" onclick="selectGpu(${i})" title="${esc(g.name)}">${esc(g.name)}</button>`).join('');
+	  }
+
+	  const gpu = lastGpus[selectedGpu];
+	  if (!gpu) {
+	    // Clear the last GPU's readings instead of leaving them frozen on screen.
+	    set('gpu-name', 'No GPU detected');
+	    for (const id of ['gpu-temp', 'gpu-vram', 'gpu-fan', 'gpu-compute', 'gpu-power']) set(id, '—');
+	    document.getElementById('gpu-temp').style.color = 'var(--muted)';
+	    set('gpu-pct', '0%');
+	    setRing('gpu-ring', 0, COLORS.sky);
+	    document.getElementById('gpu-vram-bar').style.width = '0%';
+	    return;
+	  }
+
+	  set('gpu-name', gpu.name || 'Unknown GPU');
+	  const gpuPct = Math.round(gpu.usagePercent);
+	  set('gpu-pct', gpuPct + '%');
+	  document.getElementById('gpu-pct').style.color = COLORS.sky;
+	  setRing('gpu-ring', gpuPct, COLORS.sky);
+
+	  // Sensors are null when the vendor API doesn't expose them — show N/A rather than zero.
+	  const tempEl = document.getElementById('gpu-temp');
+	  const temp = gpu.temperatureCelsius;
+	  tempEl.textContent = temp == null ? 'N/A' : `${temp.toFixed(0)}°C`;
+	  tempEl.style.color = temp == null ? 'var(--muted)' : gpuTempColor(temp);
+	  set('gpu-fan',   gpu.fanRpm == null ? 'N/A' : gpu.fanRpm > 0 ? `${Math.round(gpu.fanRpm)} RPM` : '0 RPM (idle)');
+	  set('gpu-power', gpu.powerWatts == null ? 'N/A' : `${gpu.powerWatts.toFixed(0)} W`);
+	  set('gpu-compute', gpu.computeUsagePercent > 0 ? `${gpu.computeUsagePercent.toFixed(1)}%` : '—');
+
+	  const vramPct = Math.round(gpu.vramUsagePercent);
+	  set('gpu-vram', gpu.vramTotalMb > 0 ? `${(gpu.vramUsedMb/1024).toFixed(1)} / ${(gpu.vramTotalMb/1024).toFixed(1)} GB` : '—');
+	  const bar = document.getElementById('gpu-vram-bar');
+	  bar.style.width = vramPct + '%';
+	  bar.style.background = gpu.vramTotalMb >= VRAM_ALERT_MIN_MB && gpu.vramUsagePercent > TH.gpuVramWarnPercent
+	    ? vramColor(gpu.vramUsagePercent) : COLORS.sky;
+	}
+
+	// ── Main snapshot handler ────────────────────────────────────────────────────
+	window.cornWatch = {
+	  onSnapshot(snap) {
+
+	    // Header
+	    const cpuLabel = (snap.cpuName || '—') +
+	      (snap.cpuBaseSpeedMhz > 0 ? ` @ ${(snap.cpuBaseSpeedMhz/1000).toFixed(1)} GHz` : '');
+	    document.getElementById('cpu-name').textContent  = cpuLabel;
+	    document.getElementById('timestamp').textContent = new Date(snap.timestamp).toLocaleTimeString();
+	    document.getElementById('uptime').textContent    = fmtUptime(snap.uptimeSeconds);
+	    const hv = document.getElementById('health-val');
+	    hv.textContent = `${snap.healthScore}/100`;
+	    hv.style.color = scoreColor(snap.healthScore);
+	    document.querySelector('#health-badge .dot').style.background = scoreColor(snap.healthScore);
+
+	    // CPU
+	    const cpuPct = Math.round(snap.cpuTotalUsage);
+	    document.getElementById('cpu-pct').textContent = cpuPct + '%';
+	    document.getElementById('cpu-pct').style.color = cpuColor(snap.cpuTotalUsage);
+	    setRing('cpu-ring', cpuPct, cpuColor(snap.cpuTotalUsage));
+	    cpuHist.push(cpuPct); cpuHist.shift();
+	    renderSparkline('cpu-spark', cpuHist, cpuColor(snap.cpuTotalUsage));
+
+	    // CPU temp — only readable when elevated, and then only if a driver or the firmware reports it.
+	    const tempEl = document.getElementById('cpu-temp');
+	    if (!snap.cpuTempAvailable) {
+	      tempEl.textContent = snap.isElevated ? 'Temp: N/A — no sensor reading' : 'Temp: N/A — run as admin';
+	      tempEl.title = snap.isElevated ? 'CornWatch is running as administrator, but this PC reported no CPU temperature. Installing the PawnIO driver (pawnio.eu) usually fixes that.' : '';
+	      tempEl.style.color = 'var(--muted)';
+	    } else if (snap.cpuTemperature > 0) {
+	      tempEl.title = '';
+	      tempEl.textContent = `Temp: ${snap.cpuTemperature.toFixed(0)}°C`;
+	      tempEl.style.color = cpuTempColor(snap.cpuTemperature);
+	    } else {
+	      tempEl.textContent = 'Temp: —';
+	      tempEl.style.color = 'var(--muted)';
+	    }
+
+	    // RAM
+	    const ramPct = Math.round(snap.ramUsagePercent);
+	    document.getElementById('ram-pct').textContent = ramPct + '%';
+	    document.getElementById('ram-pct').style.color = ramColor(snap.ramUsagePercent);
+	    setRing('ram-ring', ramPct, ramColor(snap.ramUsagePercent));
+	    ramHist.push(ramPct); ramHist.shift();
+	    renderSparkline('ram-spark', ramHist, ramColor(snap.ramUsagePercent));
+	    document.getElementById('ram-gb').textContent =
+	      `${(snap.ramUsedBytes/1073741824).toFixed(1)} / ${(snap.ramTotalBytes/1073741824).toFixed(1)} GB`;
+
+	    // GPU
+	    lastGpus = snap.gpus || [];
+	    renderGpu();
+
+	    // Net
+	    document.getElementById('net-up').textContent      = snap.networkSentMbps.toFixed(2);
+	    document.getElementById('net-down').textContent    = snap.networkReceivedMbps.toFixed(2);
+	    // Safe: use textContent for adapter name (user-controlled string).
+	    document.getElementById('net-adapter').textContent = snap.activeAdapterName || '—';
+	    netUp.push(snap.networkSentMbps);       netUp.shift();
+	    netDown.push(snap.networkReceivedMbps); netDown.shift();
+	    drawNetChart();
+
+	    // Disk I/O
+	    document.getElementById('disk-read').textContent  = snap.diskReadMbps.toFixed(1);
+	    document.getElementById('disk-write').textContent = snap.diskWriteMbps.toFixed(1);
+
+	    // Disk bars — esc() on driveLetter and label (both can be unusual on user machines)
+	    document.getElementById('disk-bars').innerHTML = (snap.disks || []).map(d => {
+	      const pct    = Math.round(d.usagePercent);
+	      const color  = diskColor(d.usagePercent);
+	      const freeGb = (d.freeBytes / 1073741824).toFixed(0);
+	      return `
+	        <div class="disk-row">
+	          <div class="disk-header">
+	            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.driveLetter)} ${esc(d.label || '')}</span>
+	            <span style="white-space:nowrap"><span style="font-size:10px;color:var(--muted)">${freeGb} GB free</span> <span style="color:${color}">${pct}%</span></span>
+	          </div>
+	          <div class="disk-bar-wrap">
+	            <div class="disk-bar" style="width:${pct}%;background:${color}"></div>
+	          </div>
+	        </div>`;
+	    }).join('');
+
+	    renderDriveHealth(snap.physicalDisks || [], snap.isElevated);
+	    renderBattery(snap.battery);
+
+	    // CPU core heatmap
+	    const heatmap = document.getElementById('cpu-heatmap');
+	    const cores = snap.cpuCoreUsages || [];
+	    if (heatmap.children.length !== cores.length) {
+	      heatmap.classList.toggle('dense', cores.length > 16);
+	      // Core indices are numbers — safe to use directly.
+	      heatmap.innerHTML = cores.map((_,i) =>
+	        `<div class="core-cell" id="core-${i}">${i}</div>`).join('');
+	    }
+	    cores.forEach((v,i) => {
+	      const cell = document.getElementById(`core-${i}`);
+	      if (cell) { cell.style.background = coreColor(v); cell.style.color = coreTextColor(v); }
+	    });
+
+	    // Processes
+	    updateProcessTable(snap.processes);
+
+	    // Alerts
+	    const list   = document.getElementById('alert-list');
+	    const alerts = snap.alerts || [];
+	    list.innerHTML = alerts.length === 0
+	      ? '<div class="no-alerts">All systems nominal ✓</div>'
+	      : alerts.map(a => `
+	          <div class="alert-item ${sevClass(a.severity)}">
+	            <div class="alert-cat">${esc(a.category)}</div>
+	            ${esc(a.message)}
+	          </div>`).join('');
+	  }
+	};
+
+	// ── Drive health ─────────────────────────────────────────────────────────────
+	const HEALTH = {
+	  healthy:   ['Healthy',   COLORS.green],
+	  warning:   ['Warning',   COLORS.amber],
+	  unhealthy: ['Failing',   COLORS.red],
+	  unknown:   ['Unknown',   'var(--muted)'],
+	};
+	function fmtSize(bytes) {
+	  if (!(bytes > 0)) return '';
+	  const tb = bytes / 1e12;
+	  return tb >= 1 ? `${tb.toFixed(tb >= 10 ? 0 : 1)} TB` : `${Math.round(bytes / 1e9)} GB`;
+	}
+	function renderDriveHealth(drives, isElevated) {
+	  const wrap = document.getElementById('drive-health-wrap');
+	  wrap.hidden = drives.length === 0;
+	  if (!drives.length) return;
+	  // Safe: drive names go through esc(); everything else is numbers or constants.
+	  document.getElementById('drive-health').innerHTML = drives.map(d => {
+	    const [label, color] = HEALTH[String(d.health).toLowerCase()] || HEALTH.unknown;
+	    const meta = [fmtSize(d.sizeBytes)];
+	    if (d.temperatureCelsius != null) meta.push(`<span style="color:${driveTempColor(d.temperatureCelsius, d.kind)}">${d.temperatureCelsius.toFixed(0)}°C</span>`);
+	    if (d.wearPercent != null) meta.push(`<span style="color:${d.wearPercent >= 90 ? COLORS.red : d.wearPercent >= 70 ? COLORS.amber : 'inherit'}">${d.wearPercent.toFixed(0)}% worn</span>`);
+	    if (d.isRemovable) meta.push('removable');
+	    return `<div class="drive-row">
+	        <div class="drive-head">
+	          <span class="drive-name" title="${esc(d.name)}"><span class="kind-badge">${esc(d.kind)}</span>${esc(d.name)}</span>
+	          <span style="color:${color};white-space:nowrap">${label}</span>
+	        </div>
+	        <div class="drive-meta">${meta.filter(Boolean).join(' · ')}</div>
+	      </div>`;
+	  }).join('') + (isElevated || drives.some(d => d.wearPercent != null) ? '' :
+	      '<div class="drive-meta">Wear &amp; temperature: run CornWatch as admin</div>');
+	}
+
+	// ── Battery ──────────────────────────────────────────────────────────────────
+	function fmtDuration(sec) {
+	  const mins = Math.round(sec / 60), h = Math.floor(mins / 60), m = mins % 60;
+	  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+	}
+	function renderBattery(b) {
+	  const wrap = document.getElementById('battery-wrap');
+	  wrap.hidden = !b;
+	  if (!b) return;
+	  const pct = Math.round(b.chargePercent);
+	  const low = !b.onAcPower && pct <= 10, warn = !b.onAcPower && pct <= 25;
+	  const color = low ? COLORS.red : warn ? COLORS.amber : COLORS.green;
+	  const state = b.isCharging ? 'Charging' : b.onAcPower ? 'Plugged in' : 'On battery';
+	  document.getElementById('bat-state').textContent = state;
+	  const pctEl = document.getElementById('bat-pct');
+	  pctEl.textContent = pct + '%';
+	  pctEl.style.color = color;
+	  const bar = document.getElementById('bat-bar');
+	  bar.style.width = pct + '%';
+	  bar.style.background = color;
+
+	  const parts = [];
+	  if (b.rateWatts != null) parts.push(`${b.isCharging ? '+' : b.onAcPower ? '' : '−'}${b.rateWatts.toFixed(1)} W`);
+	  if (b.remainingSeconds > 0) parts.push(`${fmtDuration(b.remainingSeconds)} left`);
+	  if (b.wearPercent != null) parts.push(`${b.wearPercent.toFixed(0)}% wear`);
+	  if (b.fullChargeCapacityWh != null && b.designedCapacityWh != null)
+	    parts.push(`${b.fullChargeCapacityWh.toFixed(0)}/${b.designedCapacityWh.toFixed(0)} Wh`);
+	  document.getElementById('bat-detail').textContent = parts.join(' · ') || '—';
+	}
+
+	// ── Process row menu ─────────────────────────────────────────────────────────
+	// Click (or right-click) a row: end it / all instances, open its folder, or search for it.
+	let lastProcs = [];
+	const procMenu = document.getElementById('proc-menu');
+
+	function closeProcMenu() { procMenu.hidden = true; procMenu.innerHTML = ''; }
+
+	async function openProcMenu(p, x, y) {
+	  let protection = '';
+	  try { protection = await host().GetProcessProtection(p.name); } catch(e) { /* outside CornWatch */ }
+	  const many = p.instanceCount > 1;
+	  // Safe: the name goes through esc(); data-act values are constants.
+	  procMenu.innerHTML = `
+	    <div class="ctx-title" title="${esc(p.name)}">${esc(p.name)} · PID ${Number(p.pid)}${many ? ` · ${Number(p.instanceCount)} running` : ''}</div>
+	    <div class="ctx-sep"></div>
+	    ${protection ? `<div class="ctx-msg" style="color:var(--muted)">${esc(protection)}</div>` : `
+	      ${many ? `<button class="danger" data-act="killall">End all ${Number(p.instanceCount)}</button>`
+	             : '<button class="danger" data-act="kill">End process</button>'}
+	      <div class="ctx-sep"></div>`}
+	    <button data-act="open">Open file location</button>
+	    <button data-act="search">Search online</button>
+	    <div class="ctx-msg" id="proc-msg"></div>`;
+	  procMenu.hidden = false;
+	  const r = procMenu.getBoundingClientRect();
+	  procMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
+	  procMenu.style.top  = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+
+	  procMenu.querySelectorAll('button').forEach(btn => btn.addEventListener('click', async () => {
+	    const msg = document.getElementById('proc-msg');
+	    const act = btn.dataset.act;
+	    // Ending a process loses its unsaved work, so it takes a second click.
+	    if ((act === 'kill' || act === 'killall') && !btn.classList.contains('confirm')) {
+	      btn.classList.add('confirm');
+	      btn.textContent = act === 'kill' ? `Click again to end ${p.name}` : `Click again to end all ${p.instanceCount}`;
+	      return;
+	    }
+	    try {
+	      let result = '';
+	      if (act === 'kill')    result = await host().KillProcess(p.pid, p.name);
+	      if (act === 'killall') result = await host().KillProcessGroup(p.name);
+	      if (act === 'open')    result = await host().OpenProcessLocation(p.pid);
+	      if (act === 'search')  await host().SearchProcessOnline(p.name);
+	      if (result) msg.textContent = result; else closeProcMenu();
+	    } catch(e) { msg.textContent = 'Unavailable: ' + e; }
+	  }));
+	}
+
+	// The rows re-sort on every update, so remember which process was under the pointer when it went down.
+	let pressedProc = null;
+	document.getElementById('proc-tbody').addEventListener('pointerdown', e => {
+	  const row = e.target.closest('tr[data-i]');
+	  pressedProc = row ? lastProcs[Number(row.dataset.i)] : null;
+	});
+	document.getElementById('proc-tbody').addEventListener('click', onProcRow);
+	document.getElementById('proc-tbody').addEventListener('contextmenu', onProcRow);
+	function onProcRow(e) {
+	  const row = e.target.closest('tr[data-i]');
+	  if (!row) return;
+	  e.preventDefault();
+	  const p = pressedProc || lastProcs[Number(row.dataset.i)];
+	  pressedProc = null;
+	  if (p) openProcMenu({ ...p }, e.clientX, e.clientY);
+	}
+	document.addEventListener('mousedown', e => { if (!procMenu.hidden && !procMenu.contains(e.target)) closeProcMenu(); });
+	window.addEventListener('blur', closeProcMenu);
+
+	// ── C# bridge ────────────────────────────────────────────────────────────────
+	// Method names match the C# CornBridge class. Throws when the page is opened outside
+	// CornWatch; callers catch and report.
+	function host() { return window.chrome.webview.hostObjects.cornBridge; }
+
+	async function exportSnapshot() {
+	  try { alert(await host().ExportSnapshot()); }
+	  catch(e) { alert('Export unavailable: ' + e); }
+	}
+
+	async function exportPng() {
+	  try { await host().ExportPng(); }
+	  catch(e) { alert('PNG export unavailable: ' + e); }
+	}
+
+	async function toggleStartup() {
+	  try {
+	    await host().SetStartupEnabled(!(await host().GetStartupEnabled()));
+	    await refreshStartupBtn();
+	  } catch(e) { alert('Could not change startup: ' + e); }
+	}
+
+	async function refreshStartupBtn() {
+	  try {
+	    const enabled = await host().GetStartupEnabled();
+	    const btn = document.getElementById('startup-btn');
+	    btn.textContent = 'Startup: ' + (enabled ? 'ON' : 'OFF');
+	    btn.style.color = enabled ? 'var(--green)' : 'var(--muted)';
+	  } catch(e) { console.warn('bridge unavailable', e); }
+	}
+
+	// ── 24h health history ───────────────────────────────────────────────────────
+	// entries: [{ timestamp, score, alertCount }], one per minute, oldest first.
+	function renderHistory(entries) {
+	  const svg = document.getElementById('history-svg');
+	  const caption = document.getElementById('history-caption');
+	  if (!entries || entries.length < 2) { svg.innerHTML = ''; caption.textContent = 'Collecting data…'; return; }
+
+	  const W = 240, H = 44, DAY = 86400000, now = Date.now();
+	  const x = t => Math.max(0, W - (now - t) / DAY * W);
+	  const y = v => H - 2 - (Math.max(0, Math.min(100, v)) / 100) * (H - 4);
+	  // Break the line where the app wasn't running, instead of drawing across the gap, and start a
+	  // new piece where the colour changes, so one bad minute doesn't paint the whole day red.
+	  // The line into and out of a dip takes the dip's colour.
+	  const segments = []; let prev = null, prevScore = 0;
+	  for (const e of entries) {
+	    const t = new Date(e.timestamp).getTime(), color = scoreColor(e.score);
+	    const pt = `${x(t).toFixed(1)},${y(e.score).toFixed(1)}`;
+	    const last = segments[segments.length - 1];
+	    if (prev === null || t - prev > 150000) segments.push({ color, pts:[pt] });
+	    else if (last.color === color) last.pts.push(pt);
+	    else if (e.score < prevScore) segments.push({ color, pts:[last.pts[last.pts.length - 1], pt] });
+	    else { last.pts.push(pt); segments.push({ color, pts:[pt] }); }
+	    prev = t; prevScore = e.score;
+	  }
+	  const scores = entries.map(e => e.score);
+	  const min = Math.min(...scores), avg = scores.reduce((a,b) => a + b, 0) / scores.length;
+	  // Safe: only numbers are interpolated.
+	  svg.innerHTML = segments.map(({ color, pts }) => pts.length > 1
+	    ? `<polyline class="spark-path" points="${pts.join(' ')}" stroke="${color}"/>`
+	    : `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="1" fill="${color}"/>`).join('');
+	  const mins = entries.length, span = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
+	  caption.textContent = `avg ${avg.toFixed(0)} · low ${min} · ${span} recorded`;
+	}
+
+	async function refreshHistory() {
+	  try { renderHistory(JSON.parse(await host().GetHealthHistory())); }
+	  catch(e) { console.warn('history unavailable', e); }
+	}
+
+	// ── Settings dialog ──────────────────────────────────────────────────────────
+	const THRESHOLDS = [
+	  ['CPU usage %',  'cpuWarnPercent',     'cpuCritPercent'],
+	  ['CPU temp °C',  'cpuWarnTempC',       'cpuCritTempC'],
+	  ['RAM usage %',  'ramWarnPercent',     'ramCritPercent'],
+	  ['Disk usage %', 'diskWarnPercent',    'diskCritPercent'],
+	  ['GPU temp °C',  'gpuWarnTempC',       'gpuCritTempC'],
+	  ['VRAM usage %', 'gpuVramWarnPercent', 'gpuVramCritPercent'],
+	];
+	const TOGGLES = [
+	  ['Notify on critical alerts',  'notifyOnCritical'],
+	  ['Start minimized to tray',    'startMinimized'],
+	];
+	// Same texts as OptionCard.cs, which the start-up window uses.
+	const ONLINE_FEATURES = [
+	  ['checkForUpdates', 'Check online for updates',
+	   "Asks GitHub at launch whether a newer version is out. Nothing is downloaded. GitHub sees your IP address and this app's version."],
+	  ['discordRichPresence', 'Discord Rich Presence',
+	   "Shows CornWatch, its version, how long it's been open and a link to our website on your Discord profile. Never your readings or PC details."],
+	];
+	const DISCORD_NOTES = {
+	  notConfigured: ['Not available in this version yet. Your choice is saved.', 'var(--amber)'],
+	  waiting:       ['Waiting for the Discord app to open', 'var(--dim)'],
+	  connected:     ['✔ Showing on Discord', 'var(--green)'],
+	  rejected:      ['✘ Discord refused the connection. See the session log.', 'var(--red)'],
+	};
+	const OVERLAY_CORNERS = [['TopLeft','Top left'], ['TopRight','Top right'], ['BottomLeft','Bottom left'], ['BottomRight','Bottom right']];
+	let loadedSettings = null;
+
+	function fillSettings(cfg) {
+	  loadedSettings = cfg;
+	  // Safe: labels and keys are the constants above; values are numbers/booleans.
+	  const num = k => `<input type="number" id="set-${k}" value="${Number(cfg[k])}" min="1" step="1">`;
+	  document.getElementById('settings-fields').innerHTML = `
+	    <div style="display:flex;flex-direction:column;gap:7px">
+	      <div class="opt-group">// ONLINE FEATURES</div>
+	      ${ONLINE_FEATURES.map(([k, title, desc]) => `<label class="opt-card switch">
+	        <div class="opt-text"><div class="opt-title">${title}</div><div class="opt-desc">${desc}</div><div class="opt-note" id="note-${k}"></div></div>
+	        <input type="checkbox" id="set-${k}" ${cfg[k] ? 'checked' : ''}></label>`).join('')}
+	      <div class="opt-group">// VERSION</div>
+	      <div class="opt-card">
+	        <div class="opt-text"><div class="opt-title" id="version-title">CornWatch</div>
+	          <div class="opt-desc">Checks GitHub once, whether or not the switch above is on.</div><div class="opt-note" id="note-version"></div></div>
+	        <button onclick="checkForUpdateNow()" class="ctrl-btn" id="check-now-btn">↺ Check Now</button>
+	        <button onclick="host().OpenReleases()" class="ctrl-btn">⬇ Releases ↗</button>
+	      </div>
+	      <div class="opt-group">// PRIVACY</div>
+	      <div class="opt-card">
+	        <div class="opt-text"><div class="opt-title">Privacy policy</div><div class="opt-desc">What the app does and doesn't share.</div></div>
+	        <button onclick="host().ShowPrivacyPolicy()" class="ctrl-btn">View</button>
+	      </div>
+	      <div class="opt-group">// MONITORING</div>
+	      <div class="set-group">General</div>
+	      <div class="set-row single"><span>Poll interval (ms, 250–30000)</span>
+	        <input type="number" id="set-pollIntervalMs" value="${Number(cfg.pollIntervalMs)}" min="250" max="30000" step="250"></div>
+	      <div class="set-row single"><span>Usage alerts after (s, 0 = at once)</span>
+	        <input type="number" id="set-alertSustainSeconds" value="${Number(cfg.alertSustainSeconds)}" min="0" max="600" step="5"></div>
+	      ${TOGGLES.map(([label, k]) => `<div class="set-row single"><span>${label}</span>
+	        <input type="checkbox" id="set-${k}" ${cfg[k] ? 'checked' : ''}></div>`).join('')}
+	      <div class="set-group">Overlay</div>
+	      <div class="set-row single"><span>Show in-game overlay (Ctrl+Alt+O)</span>
+	        <input type="checkbox" id="set-overlayEnabled" ${cfg.overlayEnabled ? 'checked' : ''}></div>
+	      <div class="set-row single"><span>Corner (main monitor)</span>
+	        <select id="set-overlayCorner">${OVERLAY_CORNERS.map(([v, label]) =>
+	          `<option value="${v}" ${cfg.overlayCorner === v ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+	      <div class="set-row single"><span>Opacity % (30–100)</span>
+	        <input type="number" id="set-overlayOpacityPercent" value="${Number(cfg.overlayOpacityPercent)}" min="30" max="100" step="5"></div>
+	      <div class="set-group">Alert thresholds</div>
+	      <div class="set-row set-head"><span></span><span>Warning</span><span>Critical</span></div>
+	      ${THRESHOLDS.map(([label, w, c]) => `<div class="set-row"><span>${label}</span>${num(w)}${num(c)}</div>`).join('')}
+	    </div>`;
+	}
+
+	function setNote(id, text, color) {
+	  const note = document.getElementById('note-' + id);
+	  if (!note) return;
+	  note.textContent = text;
+	  note.style.color = color;
+	}
+
+	// Live while Settings is open: Discord may be opened or closed meanwhile.
+	let discordNoteTimer = 0;
+	async function refreshDiscordNote() {
+	  const box = document.getElementById('set-discordRichPresence');
+	  if (!box) return;
+	  if (box.checked !== loadedSettings.discordRichPresence) { setNote('discordRichPresence', 'Press Save to apply', 'var(--dim)'); return; }
+	  try { setNote('discordRichPresence', ...(DISCORD_NOTES[await host().GetDiscordState()] ?? ['', ''])); }
+	  catch(e) { console.warn('bridge unavailable', e); }
+	}
+
+	async function checkForUpdateNow() {
+	  document.getElementById('check-now-btn').disabled = true;
+	  setNote('version', '⏳ Checking GitHub…', 'var(--amber)');
+	  try { await host().CheckForUpdateNow(); }
+	  catch(e) { window.cornWatch.onUpdateChecked({ ok:false }); }
+	}
+
+	window.cornWatch.onUpdateChecked = r => {
+	  const btn = document.getElementById('check-now-btn');
+	  if (!btn) return;
+	  btn.disabled = false;
+	  if (!r.ok) setNote('version', "✘ Couldn't reach GitHub. Check your connection and try again.", 'var(--red)');
+	  else if (r.isNewer) setNote('version', `⬆ ${r.tag} is available. You have ${document.getElementById('app-version').textContent}.`, 'var(--accent)');
+	  else setNote('version', '✔ You have the latest version', 'var(--green)');
+	};
+
+	async function openSettings() {
+	  try {
+	    fillSettings(JSON.parse(await host().GetSettings()));
+	    document.getElementById('version-title').textContent = 'CornWatch ' + document.getElementById('app-version').textContent;
+	    document.getElementById('set-discordRichPresence').addEventListener('change', refreshDiscordNote);
+	    clearInterval(discordNoteTimer);
+	    discordNoteTimer = setInterval(refreshDiscordNote, 1000);
+	    refreshDiscordNote();
+	    document.getElementById('settings-error').textContent = '';
+	    document.getElementById('settings-overlay').classList.add('open');
+	  } catch(e) { alert('Settings unavailable: ' + e); }
+	}
+
+	function closeSettings() {
+	  clearInterval(discordNoteTimer);
+	  document.getElementById('settings-overlay').classList.remove('open');
+	}
+
+	async function saveSettings() {
+	  const err = document.getElementById('settings-error');
+	  // A blank (or half-typed) number box reads as NaN, not 0, so the checks below reject it.
+	  const read = k => { const v = document.getElementById('set-' + k).value.trim(); return v === '' ? NaN : Number(v); };
+	  // What the dialog holds now; validated before anything is sent.
+	  const edited = {};
+	  edited.pollIntervalMs = Math.round(read('pollIntervalMs'));
+	  edited.alertSustainSeconds = Math.round(read('alertSustainSeconds'));
+	  for (const [k] of ONLINE_FEATURES) edited[k] = document.getElementById('set-' + k).checked;
+	  for (const [, k] of TOGGLES) edited[k] = document.getElementById('set-' + k).checked;
+	  for (const [label, w, c] of THRESHOLDS) {
+	    edited[w] = read(w); edited[c] = read(c);
+	    if (!(edited[w] > 0) || !(edited[c] > 0)) { err.textContent = `${label}: enter a number above 0.`; return; }
+	    if (edited[w] > edited[c]) { err.textContent = `${label}: warning must not exceed critical.`; return; }
+	  }
+	  if (!(edited.pollIntervalMs >= 250 && edited.pollIntervalMs <= 30000)) { err.textContent = 'Poll interval must be 250–30000 ms.'; return; }
+	  if (!(edited.alertSustainSeconds >= 0 && edited.alertSustainSeconds <= 600)) { err.textContent = 'Usage alert delay must be 0–600 s.'; return; }
+	  edited.overlayEnabled = document.getElementById('set-overlayEnabled').checked;
+	  edited.overlayCorner = document.getElementById('set-overlayCorner').value;
+	  edited.overlayOpacityPercent = Math.round(read('overlayOpacityPercent'));
+	  if (!(edited.overlayOpacityPercent >= 30 && edited.overlayOpacityPercent <= 100)) { err.textContent = 'Overlay opacity must be 30–100%.'; return; }
+	  try {
+	    // Start from the settings as they are now, not as they were when the dialog opened, and
+	    // apply only the fields changed in it, so e.g. a Ctrl+Alt+O toggle made meanwhile survives.
+	    const cfg = JSON.parse(await host().GetSettings());
+	    for (const [k, v] of Object.entries(edited)) if (v !== loadedSettings[k]) cfg[k] = v;
+	    applyThresholds(JSON.parse(await host().SaveSettings(JSON.stringify(cfg))));
+	    closeSettings();
+	  } catch(e) { err.textContent = 'Could not save: ' + e; }
+	}
+
+	document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSettings(); closeProcMenu(); } });
+
+	function updateProcessTable(procs) {
+	  const tbody = document.getElementById('proc-tbody');
+	  if (!tbody) return;
+	  if (!procs?.length) return; // keep "Sampling..." row until first data
+	  lastProcs = procs;
+	  // Rows are kept and updated in place. Replacing them every tick dropped any click whose press
+	  // and release fell on either side of an update.
+	  if (tbody.querySelectorAll('tr[data-i]').length !== procs.length) {
+	    // Safe: only the row number is interpolated.
+	    tbody.innerHTML = procs.map((_, i) => `<tr data-i="${i}">
+	      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></td>
+	      <td style="white-space:nowrap"><span class="proc-bar"></span> <span></span></td>
+	      <td style="color:var(--dim);white-space:nowrap"></td>
+	    </tr>`).join('');
+	  }
+	  procs.forEach((p, i) => {
+	    const [nameCell, cpuCell, memCell] = tbody.rows[i].cells;
+	    const [bar, pct] = cpuCell.children;
+	    const cpu = Math.min(100, p.cpuPercent || 0), color = cpuColor(cpu);
+	    // Safe: textContent / title, never innerHTML, for the process name.
+	    nameCell.textContent = p.instanceCount > 1 ? `${p.name} (${p.instanceCount})` : p.name;
+	    nameCell.title = `${p.name} · PID ${p.pid} — click for actions`;
+	    bar.style.width = Math.max(2, Math.round(cpu * 0.4)) + 'px';
+	    bar.style.background = pct.style.color = color;
+	    pct.textContent = cpu.toFixed(1) + '%';
+	    memCell.textContent = (p.ramBytes / 1048576).toFixed(0) + ' MB';
+	  });
+	}
+
+	async function showSensorDump() {
+	  try {
+	    const dump = await host().GetGpuSensorDump();
+	    const w = window.open('', '_blank', 'width=700,height=500');
+	    // Safe: dump is plain diagnostic text from C# — escape it before writing.
+	    const pre = w.document.createElement('pre');
+	    pre.style.cssText = 'background:#142018;color:#f6c445;font-family:monospace;font-size:12px;padding:16px;white-space:pre-wrap';
+	    pre.textContent = dump || 'No GPU information available.';
+	    w.document.title = 'CornWatch — GPU / sensor debug';
+	    w.document.body.style.cssText = 'margin:0;background:#142018';
+	    w.document.body.appendChild(pre);
+	  } catch(e) { alert('Bridge unavailable: ' + e); }
+	}
+
+	window.addEventListener('resize', drawNetChart);
+	// Moving the window to a monitor with a different scale changes devicePixelRatio
+	// without necessarily resizing the page — redraw when it does.
+	(function watchPixelRatio() {
+	  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+	    .addEventListener('change', () => { drawNetChart(); watchPixelRatio(); }, { once: true });
+	})();
+	drawNetChart();
+	refreshStartupBtn();
+	(async () => {
+	  try { applyThresholds(JSON.parse(await host().GetSettings())); }
+	  catch(e) { console.warn('settings unavailable', e); }
+	})();
+	refreshHistory();
+	setInterval(refreshHistory, 60000);
+	(async () => {
+	  try { document.getElementById('app-version').textContent = 'v' + await host().GetVersion(); }
+	  catch(e) { console.warn('bridge unavailable', e); }
+	})();
+	</script>
+	</body>
 </html>

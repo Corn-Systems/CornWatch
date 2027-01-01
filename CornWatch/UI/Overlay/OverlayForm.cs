@@ -72,6 +72,12 @@ internal sealed class OverlayForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        // The constructor could only see the DPI from sign-in; the scale may have been changed since.
+        if (_scale != DeviceDpi / 96f)
+        {
+            _scale = DeviceDpi / 96f;
+            BuildFonts();
+        }
         // WS_EX_LAYERED is forced in CreateParams (needed for click-through), and a layered window
         // stays invisible until its alpha is set — so set it here rather than through Form.Opacity,
         // which skips the call at 100%.

@@ -3,6 +3,18 @@
 All notable changes to CornWatch are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] — Unreleased
+
+### Changed
+
+- **Lighter in the tray and while gaming.** Running processes are only read while the dashboard is open. Before, they were read on every update, also with just the overlay showing.
+- `Dpi.cs` is now the same file as in the other Corn Systems apps, and `Dashboard.html` uses the same indentation as the website.
+
+### Fixed
+
+- Battery time left could read "1h 60m".
+- The overlay could be drawn at the wrong size after changing the display scaling without signing out.
+
 ## [1.1.0] — 2026-12-30
 
 ### Added
