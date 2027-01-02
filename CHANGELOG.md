@@ -3,7 +3,7 @@
 All notable changes to CornWatch are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.1.1] — Unreleased
+## [1.1.1] — 2026-12-31
 
 ### Changed
 
